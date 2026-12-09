@@ -1,0 +1,23 @@
+[package]
+name = "sim_runner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+core_types.workspace = true
+mem_infra.workspace = true
+packet_ingest.workspace = true
+protocol_codecs.workspace = true
+cpp_kernels.workspace = true
+order_book.workspace = true
+matching_sim.workspace = true
+latency_impact.workspace = true
+kernel_bypass.workspace = true
+
+[dev-dependencies]
+criterion = { version = "0.5", features = ["html_reports"] }
+
+[[bench]]
+name = "replay_criterion"
+harness = false

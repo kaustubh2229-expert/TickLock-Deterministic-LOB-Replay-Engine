@@ -1,0 +1,8 @@
+# LOB simulator PDF reconstruction
+
+Source: project 7.pdf (509 pages). Latest named file revisions selected; workspace membership merged. Original extracted text included for auditing earlier revisions and snippets. PDF line wrapping and prose boundaries may require manual repair. Rust toolchain unavailable here; no compilation or tests performed. C/C++ components retained as specified in source. Hardware features require appropriate Linux drivers and SDKs. Review deployment script before running as root.
+
+```sh
+cargo test --workspace --release
+cargo run -p sim_runner --release -- --verify-determinism --events 1000000
+```

@@ -1,0 +1,67 @@
+# Cargo build output
+/target/
+
+# Local Cargo configuration and registry credentials
+.cargo/config.local.toml
+.cargo/credentials.toml
+
+# Criterion benchmark reports
+/criterion/
+/target/criterion/
+
+# Coverage and profiling output
+/coverage/
+*.profraw
+*.profdata
+*.gcda
+*.gcno
+*.lcov
+
+# Generated captures and replay artifacts
+*.pcap
+*.pcapng
+*.cap
+*.log
+*.dump
+*.trace
+*.replay
+
+# Local databases and caches
+*.db
+*.sqlite
+*.sqlite3
+.cache/
+tmp/
+temp/
+
+# Native build and tool output
+*.obj
+*.o
+*.pdb
+*.exp
+*.lib
+*.dll
+*.so
+*.a
+
+# Editors and operating-system files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Local environment and temporary files
+.env
+.env.*
+.secrets/
+secrets/
+*.secret
+*.credentials
+*.key
+*.pem
+*.p12
+*.pfx
+*.tmp
+*.temp

@@ -1,0 +1,22 @@
+[package]
+name = "kernel_bypass"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["offline_pcap"]
+offline_pcap = []
+dpdk = []
+ef_vi = []
+
+[dependencies]
+core_types.workspace = true
+mem_infra.workspace = true
+packet_ingest.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[build-dependencies]
+cc = "1.0"

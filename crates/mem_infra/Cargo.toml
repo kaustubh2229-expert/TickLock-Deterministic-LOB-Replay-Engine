@@ -1,0 +1,18 @@
+[package]
+name = "mem_infra"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+loom = ["dep:loom"]
+
+[dependencies]
+loom = { version = "0.7", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+core_types.workspace = true

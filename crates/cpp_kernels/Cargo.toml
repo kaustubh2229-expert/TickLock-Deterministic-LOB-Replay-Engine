@@ -1,0 +1,12 @@
+[package]
+name = "cpp_kernels"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+links = "lob_cpp_kernels"
+
+[dependencies]
+core_types.workspace = true
+
+[build-dependencies]
+cc = "1.0"

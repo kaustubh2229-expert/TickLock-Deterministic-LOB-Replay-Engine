@@ -1,0 +1,9 @@
+[package]
+name = "lob_engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+core_types.workspace = true
+cpp_kernels.workspace = true

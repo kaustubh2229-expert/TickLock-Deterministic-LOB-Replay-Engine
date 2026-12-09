@@ -1,0 +1,44 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core_types",
+    "crates/cpp_kernels",
+    "crates/kernel_bypass",
+    "crates/latency_impact",
+    "crates/lob_engine",
+    "crates/matching_sim",
+    "crates/mem_infra",
+    "crates/order_book",
+    "crates/packet_ingest",
+    "crates/protocol_codecs",
+    "crates/sim_runner",
+]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+core_types = { path = "crates/core_types" }
+cpp_kernels = { path = "crates/cpp_kernels" }
+kernel_bypass = { path = "crates/kernel_bypass" }
+latency_impact = { path = "crates/latency_impact" }
+lob_engine = { path = "crates/lob_engine" }
+matching_sim = { path = "crates/matching_sim" }
+mem_infra = { path = "crates/mem_infra" }
+order_book = { path = "crates/order_book" }
+packet_ingest = { path = "crates/packet_ingest" }
+protocol_codecs = { path = "crates/protocol_codecs" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
+[profile.bench]
+opt-level = 3
+lto = "fat"
+codegen-units = 1

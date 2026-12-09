@@ -1,0 +1,11 @@
+[package]
+name = "latency_impact"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+core_types.workspace = true
+mem_infra.workspace = true
+order_book.workspace = true
+matching_sim.workspace = true
