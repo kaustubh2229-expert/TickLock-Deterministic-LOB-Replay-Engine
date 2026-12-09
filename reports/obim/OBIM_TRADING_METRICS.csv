@@ -1,0 +1,16 @@
+metric,value,definition
+events,100000000,Single synthetic replay workload
+orders_submitted,10102,Strategy actions/gateway submissions observed
+completed_trades,9845,Fill records; not round-trip trade count
+maker_fills,9845,Fills classified Maker
+taker_fills,0,Fills classified Taker
+fill_ratio,0.9746,9845 fills divided by 10102 actions; action-level proxy
+cancel_rejects,597,Gateway cancel rejection outcomes
+stale_ioc_misses,0,Replay report stale IOC misses
+final_open_inventory,5.0000,Net units at replay termination
+net_pnl,795.7441,Ledger total mark-to-market net PnL
+cumulative_fees,-893.5191,Signed fee total; negative is maker rebate
+gross_realized_or_unrealized,not_separately_reported,Current CLI report does not split these components
+holding_time,not_instrumented,Requires per-position timestamp telemetry
+drawdown,not_instrumented,Requires equity-curve telemetry
+slippage,not_instrumented,Requires arrival/reference-price telemetry

@@ -5,4 +5,10 @@ Source: project 7.pdf (509 pages). Latest named file revisions selected; workspa
 ```sh
 cargo test --workspace --release
 cargo run -p sim_runner --release -- --verify-determinism --events 1000000
+cargo run -p sim_runner --release -- --strategy obim --events 1000000
+cargo run -p sim_runner --release -- --strategy obim --verify-determinism --events 1000000
 ```
+
+OBIM parameters are configurable with `--obim-*` flags; see `TEST.md` and
+`reports/obim/OBIM_IMPLEMENTATION.md` for the supported options and validation
+results. Historical PCAPs can be replayed with `--pcap <path>`.

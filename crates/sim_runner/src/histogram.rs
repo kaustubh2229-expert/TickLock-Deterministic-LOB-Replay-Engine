@@ -5,17 +5,17 @@ pub const SUB_BUCKET_BITS: u32 = 6;
 pub const SUB_BUCKETS: usize = 1 << SUB_BUCKET_BITS; // 64
 pub const NUM_MAGNITUDES: usize = 32; // Covers 0 ns .. ~137 seconds
 pub const TOTAL_BUCKETS: usize = SUB_BUCKETS * NUM_MAGNITUDES; // 2048
-// Storage footprint: approximately 16 KiB.
+                                                               // Storage footprint: approximately 16 KiB.
 
 /// Summary percentiles extracted in pure integer nanoseconds.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub struct LatencySummary {
-      pub count: u64,
-      pub min_ns: u64,
-      pub mean_ns: u64,
-      pub p50_ns: u64,
-      pub p90_ns: u64,
-      pub p99_ns: u64,
+    pub count: u64,
+    pub min_ns: u64,
+    pub mean_ns: u64,
+    pub p50_ns: u64,
+    pub p90_ns: u64,
+    pub p99_ns: u64,
     pub p99_9_ns: u64,
     pub p99_99_ns: u64,
     pub max_ns: u64,
@@ -24,47 +24,46 @@ pub struct LatencySummary {
 /// Pre-allocated, zero-allocation HDR-style log-linear fixed-bucket histogram (100% integer math).
 #[repr(C, align(64))]
 pub struct HdrHistogramFixed {
-     count: u64,
-     min_ns: u64,
-     max_ns: u64,
-     sum_lo: u64,
-     sum_hi: u64,
-     _pad: [u64; 3],
-     buckets: [u64; TOTAL_BUCKETS],
+    count: u64,
+    min_ns: u64,
+    max_ns: u64,
+    sum_lo: u64,
+    sum_hi: u64,
+    _pad: [u64; 3],
+    buckets: [u64; TOTAL_BUCKETS],
 }
 
 const _: () = {
-     assert!(align_of::<HdrHistogramFixed>() == 64);
-     assert!(size_of::<HdrHistogramFixed>() % 64 == 0);
+    assert!(align_of::<HdrHistogramFixed>() == 64);
+    assert!(size_of::<HdrHistogramFixed>() % 64 == 0);
 };
 
 impl HdrHistogramFixed {
-     /// Initializes a zeroed histogram in-place (used when carving inside `ArenaMemory`).
-     #[inline]
-     pub fn reset(&mut self) {
-         self.count = 0;
-         self.min_ns = u64::MAX;
-         self.max_ns = 0;
-         self.sum_lo = 0;
-         self.sum_hi = 0;
-         self.buckets.fill(0);
-     }
+    /// Initializes a zeroed histogram in-place (used when carving inside `ArenaMemory`).
+    #[inline]
+    pub fn reset(&mut self) {
+        self.count = 0;
+        self.min_ns = u64::MAX;
+        self.max_ns = 0;
+        self.sum_lo = 0;
+        self.sum_hi = 0;
+        self.buckets.fill(0);
+    }
 
-     /// Maps a nanosecond sample to its log-linear HDR bucket index in 𝑂(1) using `leading_zeros()`.
-     #[inline(always)]
-     #[must_use]
-     pub const fn bucket_index(value_ns: u64) -> usize {
-         if value_ns < SUB_BUCKETS as u64 {
-             return value_ns as usize;
-         }
-         let msb = 63 - value_ns.leading_zeros();
-         let shift = msb - SUB_BUCKET_BITS;
-         let mag = (shift + 1) as usize;
-         if mag >= NUM_MAGNITUDES {
-           return TOTAL_BUCKETS - 1;
+    /// Maps a nanosecond sample to its log-linear HDR bucket index in 𝑂(1) using `leading_zeros()`.
+    #[inline(always)]
+    #[must_use]
+    pub const fn bucket_index(value_ns: u64) -> usize {
+        if value_ns < SUB_BUCKETS as u64 {
+            return value_ns as usize;
         }
-        let sub = ((value_ns >> shift) & ((SUB_BUCKETS as u64) - 1))
-as usize;
+        let msb = 63 - value_ns.leading_zeros();
+        let shift = msb - SUB_BUCKET_BITS;
+        let mag = (shift + 1) as usize;
+        if mag >= NUM_MAGNITUDES {
+            return TOTAL_BUCKETS - 1;
+        }
+        let sub = ((value_ns >> shift) & ((SUB_BUCKETS as u64) - 1)) as usize;
         (mag << SUB_BUCKET_BITS) | sub
     }
 
@@ -79,8 +78,7 @@ as usize;
         let sub = bucket_idx & (SUB_BUCKETS - 1);
         let shift = (mag - 1) as u32;
         let low = ((SUB_BUCKETS + sub) as u64) << shift;
-        let half_step = if shift == 0 { 0 } else { 1u64 << (shift - 1)
-};
+        let half_step = if shift == 0 { 0 } else { 1u64 << (shift - 1) };
         low.saturating_add(half_step)
     }
 
@@ -113,8 +111,7 @@ as usize;
         if self.count == 0 {
             return 0;
         }
-        let sum: u128 = ((self.sum_hi as u128) << 64) | (self.sum_lo
-as u128);
+        let sum: u128 = ((self.sum_hi as u128) << 64) | (self.sum_lo as u128);
         (sum / (self.count as u128)) as u64
     }
 
@@ -125,19 +122,18 @@ as u128);
             return 0;
         }
         let clamped_ppm = ppm.min(1_000_000) as u128;
-        let target_rank =
-            ((self.count as u128) *
-clamped_ppm).div_ceil(1_000_000).max(1) as u64;
+        let target_rank = ((self.count as u128) * clamped_ppm)
+            .div_ceil(1_000_000)
+            .max(1) as u64;
 
         let mut cumulative = 0u64;
         for (idx, &c) in self.buckets.iter().enumerate() {
             if c == 0 {
-                 continue;
+                continue;
             }
             cumulative += c;
             if cumulative >= target_rank {
-                 return Self::bucket_value_ns(idx).clamp(self.min_ns,
-self.max_ns);
+                return Self::bucket_value_ns(idx).clamp(self.min_ns, self.max_ns);
             }
         }
         self.max_ns
@@ -158,7 +154,7 @@ self.max_ns);
             p99_9_ns: self.value_at_percentile_ppm(999_000),
             p99_99_ns: self.value_at_percentile_ppm(999_900),
             max_ns: self.max_ns,
-       }
+        }
     }
 }
 
@@ -192,34 +188,32 @@ impl StageHistograms {
     }
 
     /// Carves and initializes all 6 fixed-bucket HDR histograms inside `arena` during `SimPhase::Init`.
-    pub fn new_in<'arena>(arena: &'arena ArenaMemory) ->
-Result<&'arena mut Self, MemError> {
-        let ptr = arena.alloc_zeroed_array::<Self,
-CACHE_LINE_SIZE>(1)?;
+    pub fn new_in<'arena>(arena: &'arena ArenaMemory) -> Result<&'arena mut Self, MemError> {
+        let ptr = arena.alloc_zeroed_array::<Self, CACHE_LINE_SIZE>(1)?;
         // SAFETY: Exclusively owned, 64-byte aligned, zero-initialized allocation valid for `'arena`.
         let hists = unsafe { &mut *ptr.as_ptr() };
         hists.reset_all();
         Ok(hists)
-     }
+    }
 
-     pub fn reset_all(&mut self) {
-         self.ingest.reset();
-         self.decode.reset();
-         self.book_update.reset();
-         self.strategy_eval.reset();
-         self.match_sim.reset();
-         self.end_to_end.reset();
-     }
+    pub fn reset_all(&mut self) {
+        self.ingest.reset();
+        self.decode.reset();
+        self.book_update.reset();
+        self.strategy_eval.reset();
+        self.match_sim.reset();
+        self.end_to_end.reset();
+    }
 
-     #[must_use]
-     pub fn summaries(&self) -> StageSummaries {
-         StageSummaries {
-             ingest: self.ingest.summary(),
-             decode: self.decode.summary(),
-             book_update: self.book_update.summary(),
-             strategy_eval: self.strategy_eval.summary(),
-             match_sim: self.match_sim.summary(),
-             end_to_end: self.end_to_end.summary(),
-         }
-     }
+    #[must_use]
+    pub fn summaries(&self) -> StageSummaries {
+        StageSummaries {
+            ingest: self.ingest.summary(),
+            decode: self.decode.summary(),
+            book_update: self.book_update.summary(),
+            strategy_eval: self.strategy_eval.summary(),
+            match_sim: self.match_sim.summary(),
+            end_to_end: self.end_to_end.summary(),
+        }
+    }
 }

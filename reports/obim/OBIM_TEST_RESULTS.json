@@ -1,0 +1,18 @@
+{
+  "obim_unit_tests": "PASS",
+  "workspace_release_tests": "PASS",
+  "workspace_release_build": "PASS",
+  "sim_runner_all_targets_check": "PASS",
+  "obim_benchmark": "PASS",
+  "determinism_1m": "PASS",
+  "replay_100m": "PASS",
+  "cargo_fmt_all_check": "INCOMPLETE: pre-existing formatting drift outside OBIM files",
+  "cargo_clippy_workspace_all_targets": "INCOMPLETE: pre-existing mem_infra clippy::mut_from_ref deny",
+  "historical_pcap": "NOT EXECUTED",
+  "test_commands": [
+    "cargo test --workspace --release",
+    "cargo test -p sim_runner --release --lib obim::tests",
+    "cargo check -p sim_runner --all-targets",
+    "cargo bench -p sim_runner --bench replay_criterion -- --noplot"
+  ]
+}

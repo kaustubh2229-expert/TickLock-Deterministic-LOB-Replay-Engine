@@ -32,7 +32,22 @@ Run performance checks with:
 ```powershell
 cargo bench -p sim_runner
 cargo run -p sim_runner --release -- --verify-determinism --events 1000000
+cargo run -p sim_runner --release -- --strategy obim --events 1000000
+cargo run -p sim_runner --release -- --strategy obim --verify-determinism --events 1000000
 ```
+
+OBIM defaults to five levels, 0.35/0.10 entry and exit thresholds, 50-unit
+maximum inventory, 5-unit orders, three-tick maximum entry spread, 5/8-tick
+stop-loss/take-profit, and a 100,000 ns cooldown. Override them with
+`--obim-depth`, `--obim-entry-bps`, `--obim-exit-bps`, `--obim-max-position`,
+`--obim-order-qty`, `--obim-max-spread-ticks`, `--obim-stop-loss-ticks`,
+`--obim-take-profit-ticks`, `--obim-cooldown-ns`, and
+`--obim-exit-policy passive|ioc`.
+
+For constant gateway-latency sweeps, pass `--feed-latency-ns N` and
+`--order-latency-ns N`; specifying either flag selects a deterministic constant
+profile for that leg. Omitting them preserves the default seeded log-normal
+profiles.
 
 The 10-million-event determinism test runs as part of the normal integration-test suite. To run only that test:
 

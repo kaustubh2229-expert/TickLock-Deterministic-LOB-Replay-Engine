@@ -1,0 +1,16 @@
+{
+  "strategy": "obim",
+  "events": 1000000,
+  "seed": 16045690984503098046,
+  "command": "cargo run -p sim_runner --release -- --strategy obim --verify-determinism --events 1000000",
+  "status": "PASS",
+  "digests": {
+    "book_state_sha256": "1673fd4b801946cb76297417705634db5650dab3d8bb9ba3196b20b6db57dd55",
+    "fills_sha256": "4e7737d8ad7e536a70ffd6b9200647242ba214badeb6f8b23c1b72e6ea3dcbea",
+    "pnl_sha256": "552354505c1e5607e8fc2c24c4e454d57fdb85c81c8923acf83bd1d8adae8965",
+    "event_log_sha256": "22bc837428ff3a492449629ac74249c34185a5f841c4338e5c5b655e7653c52d"
+  },
+  "run_a_equals_run_b": true,
+  "running_allocs": 0,
+  "running_deallocs": 0
+}
