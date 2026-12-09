@@ -34,10 +34,10 @@ cargo bench -p sim_runner
 cargo run -p sim_runner --release -- --verify-determinism --events 1000000
 ```
 
-The 10-million-event determinism test is ignored by default because it is expensive. Run it explicitly when needed:
+The 10-million-event determinism test runs as part of the normal integration-test suite. To run only that test:
 
 ```powershell
-cargo test -p sim_runner --release --test determinism_and_strategy -- --ignored
+cargo test -p sim_runner --release --test determinism_and_strategy --exact determinism_10m_events_bit_exact_sha256_zero_heap
 ```
 
 Record benchmark regressions and platform or hardware assumptions in the change description.

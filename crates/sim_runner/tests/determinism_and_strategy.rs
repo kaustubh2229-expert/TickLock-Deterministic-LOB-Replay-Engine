@@ -200,9 +200,8 @@ TscCalibrator::calibrate(10).expect("calibrator");
 }
 
 /// Full 10-million-event bit-for-bit SHA-256 determinism verification.
-/// Run via: `cargo test -p sim_runner --release -- --ignored determinism_10m`
+/// Run via: `cargo test -p sim_runner --release --test determinism_and_strategy --exact determinism_10m_events_bit_exact_sha256_zero_heap`
 #[test]
-#[ignore]
 fn determinism_10m_events_bit_exact_sha256_zero_heap() {
     let _test_lock = test_lock();
     const TEN_MILLION: u64 = 10_000_000;
