@@ -1,5 +1,6 @@
 # Cargo build output
 /target/
+ticklock-data
 
 # Local Cargo configuration and registry credentials
 .cargo/config.local.toml
