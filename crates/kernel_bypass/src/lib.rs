@@ -1,8 +1,4 @@
-#![deny(
-   unsafe_op_in_unsafe_fn,
-   clippy::float_arithmetic,
-   clippy::float_cmp
-)]
+#![deny(unsafe_op_in_unsafe_fn, clippy::float_arithmetic, clippy::float_cmp)]
 
 #[cfg(feature = "dpdk")]
 pub mod dpdk;
@@ -19,13 +15,10 @@ pub mod sys;
 pub use dpdk::{init_dpdk_eal, DpdkConfig, DpdkPollSource, DpdkRing, DPDK_MAX_BURST};
 #[cfg(feature = "ef_vi")]
 pub use efvi::{EfViConfig, EfViPollSource, EFVI_MAX_BURST};
-pub use source::{
-   BypassIngestRunner, MmapPcapSource, PacketSource, RawFrame, StaticPacketSource,
-};
+pub use source::{BypassIngestRunner, MmapPcapSource, PacketSource, RawFrame, StaticPacketSource};
 pub use sys::{
-   core_numa_node, cpulist_contains, current_cpu_id, nic_numa_node,
-pin_current_thread_to_core,
-   rdtscp, rdtscp_raw, rdtscp_with_core_numa, verify_numa_locality, TscCalibrator,
+    core_numa_node, cpulist_contains, current_cpu_id, nic_numa_node, pin_current_thread_to_core,
+    rdtscp, rdtscp_raw, rdtscp_with_core_numa, verify_numa_locality, TscCalibrator,
 };
 
 use packet_ingest::IngestError;
@@ -39,24 +32,24 @@ pub enum BypassError {
     AffinityFailed(i32),
     CalibrationFailed,
     NumaMismatch {
-       core_id: usize,
-       core_numa: u32,
-       device_numa: u32,
+        core_id: usize,
+        core_numa: u32,
+        device_numa: u32,
     },
     DpdkError {
-       op: &'static str,
-       code: i32,
+        op: &'static str,
+        code: i32,
     },
     EfViError {
-       op: &'static str,
-       code: i32,
+        op: &'static str,
+        code: i32,
     },
 }
 impl From<IngestError> for BypassError {
-  #[inline]
-  fn from(e: IngestError) -> Self {
-     Self::Ingest(e)
-  }
+    #[inline]
+    fn from(e: IngestError) -> Self {
+        Self::Ingest(e)
+    }
 }
 
 /// Zero-allocation telemetry counters for `BypassIngestRunner`.
@@ -72,13 +65,13 @@ pub struct BypassStats {
 }
 
 impl BypassStats {
-  pub const ZERO: Self = Self {
-     raw_frames_polled: 0,
-     descriptors_published: 0,
-     skipped_non_udp: 0,
-     skipped_malformed_feed: 0,
-     empty_polls: 0,
-     seq_gap_events: 0,
-     seq_dropped_packets: 0,
-  };
+    pub const ZERO: Self = Self {
+        raw_frames_polled: 0,
+        descriptors_published: 0,
+        skipped_non_udp: 0,
+        skipped_malformed_feed: 0,
+        empty_polls: 0,
+        seq_gap_events: 0,
+        seq_dropped_packets: 0,
+    };
 }

@@ -1,8 +1,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use core::mem::{align_of, size_of};
-use core_types::{ExecReport, L1Quote, MarketEvent, Notional, Price,
-Qty, Side};
+use core_types::{ExecReport, L1Quote, MarketEvent, Notional, Price, Qty, Side};
 
 /// Sentinel index for empty intrusive pointers inside `PriceLevel` and `OrderNode`.
 pub const NO_INDEX: u32 = u32::MAX;
@@ -11,39 +10,38 @@ pub const NO_INDEX: u32 = u32::MAX;
 #[repr(C, align(64))]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct PriceLevel {
-    pub price: Price,      // offset 0..8    (10^-8 fixed-point)
-    pub total_qty: Qty,    // offset 8..16 (10^-8 fixed-point)
+    pub price: Price,     // offset 0..8    (10^-8 fixed-point)
+    pub total_qty: Qty,   // offset 8..16 (10^-8 fixed-point)
     pub order_count: u32, // offset 16..20
-    pub head_order: u32, // offset 20..24
-    pub tail_order: u32, // offset 24..28
-    pub slab_idx: u32,     // offset 28..32
-    pub sorted_pos: u32, // offset 32..36
-    pub side: u8,          // offset 36..37 (0 = Bid, 1 = Ask)
-    pub _pad: [u8; 27],    // offset 37..64
+    pub head_order: u32,  // offset 20..24
+    pub tail_order: u32,  // offset 24..28
+    pub slab_idx: u32,    // offset 28..32
+    pub sorted_pos: u32,  // offset 32..36
+    pub side: u8,         // offset 36..37 (0 = Bid, 1 = Ask)
+    pub _pad: [u8; 27],   // offset 37..64
 }
 
 impl Default for PriceLevel {
     #[inline]
     fn default() -> Self {
         Self {
-             price: Price::ZERO,
-             total_qty: Qty::ZERO,
-             order_count: 0,
-             head_order: NO_INDEX,
-             tail_order: NO_INDEX,
-             slab_idx: NO_INDEX,
-             sorted_pos: NO_INDEX,
-             side: Side::Bid as u8,
-             _pad: [0u8; 27],
+            price: Price::ZERO,
+            total_qty: Qty::ZERO,
+            order_count: 0,
+            head_order: NO_INDEX,
+            tail_order: NO_INDEX,
+            slab_idx: NO_INDEX,
+            sorted_pos: NO_INDEX,
+            side: Side::Bid as u8,
+            _pad: [0u8; 27],
         }
-   }
+    }
 }
 
 impl PriceLevel {
     #[inline]
     #[must_use]
-    pub const fn new(price: Price, side: Side, slab_idx: u32,
-sorted_pos: u32) -> Self {
+    pub const fn new(price: Price, side: Side, slab_idx: u32, sorted_pos: u32) -> Self {
         Self {
             price,
             total_qty: Qty::ZERO,
@@ -77,8 +75,7 @@ impl VwapScanResult {
     #[inline]
     #[must_use]
     pub const fn total_notional_i128(&self) -> i128 {
-        ((self.total_notional_hi as i128) << 64) |
-(self.total_notional_lo as i128)
+        ((self.total_notional_hi as i128) << 64) | (self.total_notional_lo as i128)
     }
 }
 
@@ -95,23 +92,23 @@ mod ffi {
 
     extern "C" {
         pub fn lob_kernel_verify_abi(
-             event_size: usize,
-             report_size: usize,
-             quote_size: usize,
-             level_size: usize,
-             vwap_size: usize,
+            event_size: usize,
+            report_size: usize,
+            quote_size: usize,
+            level_size: usize,
+            vwap_size: usize,
         ) -> i32;
 
         pub fn lob_kernel_batch_notional_sat(
-             events: *const MarketEvent,
-             len: usize,
-             out_notionals: *mut i64,
+            events: *const MarketEvent,
+            len: usize,
+            out_notionals: *mut i64,
         ) -> usize;
 
         pub fn avx512_scan_levels_and_vwap(
-             levels: *const PriceLevel,
-             num_levels: usize,
-             out_cum_depth: *mut i64,
+            levels: *const PriceLevel,
+            num_levels: usize,
+            out_cum_depth: *mut i64,
         ) -> VwapScanResult;
     }
 }
@@ -122,19 +119,18 @@ pub fn verify_abi() -> bool {
     // SAFETY: Pure size comparison in C++20 with no pointer dereferences.
     let rc = unsafe {
         ffi::lob_kernel_verify_abi(
-             size_of::<MarketEvent>(),
-              size_of::<ExecReport>(),
-              size_of::<L1Quote>(),
-              size_of::<PriceLevel>(),
-              size_of::<VwapScanResult>(),
-       )
-   };
-   rc == 1
+            size_of::<MarketEvent>(),
+            size_of::<ExecReport>(),
+            size_of::<L1Quote>(),
+            size_of::<PriceLevel>(),
+            size_of::<VwapScanResult>(),
+        )
+    };
+    rc == 1
 }
 
 /// Safe wrapper invoking the C++20 batch notional kernel.
-pub fn batch_notional_sat(events: &[MarketEvent], out: &mut
-[Notional]) -> usize {
+pub fn batch_notional_sat(events: &[MarketEvent], out: &mut [Notional]) -> usize {
     assert!(
         out.len() >= events.len(),
         "output slice length ({}) smaller than input batch ({})",
@@ -148,9 +144,9 @@ pub fn batch_notional_sat(events: &[MarketEvent], out: &mut
     // SAFETY: `MarketEvent` matches `lob::MarketEvent`; `Notional` is `#[repr(transparent)]` over `i64`.
     unsafe {
         ffi::lob_kernel_batch_notional_sat(
-             events.as_ptr(),
-             events.len(),
-             out.as_mut_ptr().cast::<i64>(),
+            events.as_ptr(),
+            events.len(),
+            out.as_mut_ptr().cast::<i64>(),
         )
     }
 }
@@ -161,8 +157,7 @@ pub fn batch_notional_sat(events: &[MarketEvent], out: &mut
 pub fn has_avx512_support() -> bool {
     #[cfg(target_arch = "x86_64")]
     {
-        std::is_x86_feature_detected!("avx512f") &&
-std::is_x86_feature_detected!("avx512bw")
+        std::is_x86_feature_detected!("avx512f") && std::is_x86_feature_detected!("avx512bw")
     }
     #[cfg(not(target_arch = "x86_64"))]
     {
@@ -214,8 +209,7 @@ pub fn scan_levels_and_vwap_scalar(
 
     let cum_qty = Qty::from_raw(clamp(total_qty, &mut overflowed));
     let vwap = if total_qty != 0 {
-        Price::from_raw(clamp(total_notional / total_qty, &mut
-overflowed))
+        Price::from_raw(clamp(total_notional / total_qty, &mut overflowed))
     } else {
         Price::ZERO
     };
@@ -258,8 +252,7 @@ pub fn scan_levels_and_vwap(
         // - Runtime CPUID confirmed AVX-512F + AVX-512BW support.
         // - `levels` is a valid contiguous slice of 64-byte aligned `PriceLevel` matching `lob::PriceLevel`.
         // - `out_ptr` is either null or valid for `levels.len()` `i64` writes (`Qty` is transparent over `i64`).
-        unsafe { ffi::avx512_scan_levels_and_vwap(levels.as_ptr(),
-levels.len(), out_ptr) }
+        unsafe { ffi::avx512_scan_levels_and_vwap(levels.as_ptr(), levels.len(), out_ptr) }
     } else {
         scan_levels_and_vwap_scalar(levels, out_cum_depth)
     }
@@ -275,31 +268,27 @@ mod tests {
 
         let mut levels = [PriceLevel::default(); 25];
         for (i, lvl) in levels.iter_mut().enumerate() {
-             lvl.price = Price::from_parts(100 + i as i64, (i as i64) *
-1_250_000).unwrap();
-             lvl.total_qty = Qty::from_parts(10 + (i as i64) * 3,
-50_000_000).unwrap();
-             lvl.order_count = (i + 1) as u32;
+            lvl.price = Price::from_parts(100 + i as i64, (i as i64) * 1_250_000).unwrap();
+            lvl.total_qty = Qty::from_parts(10 + (i as i64) * 3, 50_000_000).unwrap();
+            lvl.order_count = (i + 1) as u32;
         }
 
         for n in [0usize, 1, 7, 8, 9, 15, 16, 17, 25] {
-             let mut depth_dispatch = [Qty::ZERO; 25];
-             let mut depth_scalar = [Qty::ZERO; 25];
+            let mut depth_dispatch = [Qty::ZERO; 25];
+            let mut depth_scalar = [Qty::ZERO; 25];
 
-             let r_dispatch = scan_levels_and_vwap(&levels[..n],
-Some(&mut depth_dispatch[..n]));
-             let r_scalar = scan_levels_and_vwap_scalar(&levels[..n],
-Some(&mut depth_scalar[..n]));
+            let r_dispatch = scan_levels_and_vwap(&levels[..n], Some(&mut depth_dispatch[..n]));
+            let r_scalar = scan_levels_and_vwap_scalar(&levels[..n], Some(&mut depth_scalar[..n]));
 
-             assert_eq!(r_dispatch.cumulative_qty,
-r_scalar.cumulative_qty);
-             assert_eq!(r_dispatch.vwap_price, r_scalar.vwap_price);
-             assert_eq!(r_dispatch.total_notional_i128(),
-r_scalar.total_notional_i128());
-             assert_eq!(r_dispatch.levels_scanned,
-r_scalar.levels_scanned);
-             assert_eq!(r_dispatch.overflowed, r_scalar.overflowed);
-             assert_eq!(&depth_dispatch[..n], &depth_scalar[..n]);
+            assert_eq!(r_dispatch.cumulative_qty, r_scalar.cumulative_qty);
+            assert_eq!(r_dispatch.vwap_price, r_scalar.vwap_price);
+            assert_eq!(
+                r_dispatch.total_notional_i128(),
+                r_scalar.total_notional_i128()
+            );
+            assert_eq!(r_dispatch.levels_scanned, r_scalar.levels_scanned);
+            assert_eq!(r_dispatch.overflowed, r_scalar.overflowed);
+            assert_eq!(&depth_dispatch[..n], &depth_scalar[..n]);
         }
     }
 }

@@ -75,48 +75,48 @@ pub struct FeeSchedule {
     pub taker_per_unit_1e8: i64,
 }
 impl FeeSchedule {
-  /// Constructs a proportional schedule from integer tenths of a basis point
-  /// (e.g., `-20` = `-2.0 bps` maker rebate, `30` = `+3.0 bps` taker fee).
-  #[must_use]
-  pub const fn from_tenths_bps(maker_tenths_bps: i64, taker_tenths_bps: i64) -> Self {
-      Self {
-         maker_rate_1e8: maker_tenths_bps * 1_000,
-         taker_rate_1e8: taker_tenths_bps * 1_000,
-         maker_per_unit_1e8: 0,
-         taker_per_unit_1e8: 0,
-      }
-  }
+    /// Constructs a proportional schedule from integer tenths of a basis point
+    /// (e.g., `-20` = `-2.0 bps` maker rebate, `30` = `+3.0 bps` taker fee).
+    #[must_use]
+    pub const fn from_tenths_bps(maker_tenths_bps: i64, taker_tenths_bps: i64) -> Self {
+        Self {
+            maker_rate_1e8: maker_tenths_bps * 1_000,
+            taker_rate_1e8: taker_tenths_bps * 1_000,
+            maker_per_unit_1e8: 0,
+            taker_per_unit_1e8: 0,
+        }
+    }
 
-  /// Constructs a per-share / per-unit fixed schedule at `10^-8` scale.
-  #[must_use]
-  pub const fn from_per_unit_1e8(maker_per_unit_1e8: i64, taker_per_unit_1e8: i64) -> Self {
-      Self {
-        maker_rate_1e8: 0,
-        taker_rate_1e8: 0,
-        maker_per_unit_1e8,
-        taker_per_unit_1e8,
-      }
-  }
+    /// Constructs a per-share / per-unit fixed schedule at `10^-8` scale.
+    #[must_use]
+    pub const fn from_per_unit_1e8(maker_per_unit_1e8: i64, taker_per_unit_1e8: i64) -> Self {
+        Self {
+            maker_rate_1e8: 0,
+            taker_rate_1e8: 0,
+            maker_per_unit_1e8,
+            taker_per_unit_1e8,
+        }
+    }
 
-  /// Computes exact signed fee in `10^-8` fixed-point units using `i128` intermediates.
-  #[inline]
-  #[must_use]
-  pub const fn compute_fee_1e8(&self, price: Price, qty: Qty, role: LiquidityRole) -> i64 {
-      let (rate_1e8, per_unit_1e8) = match role {
-         LiquidityRole::Maker => (self.maker_rate_1e8, self.maker_per_unit_1e8),
-         LiquidityRole::Taker => (self.taker_rate_1e8, self.taker_per_unit_1e8),
-      };
+    /// Computes exact signed fee in `10^-8` fixed-point units using `i128` intermediates.
+    #[inline]
+    #[must_use]
+    pub const fn compute_fee_1e8(&self, price: Price, qty: Qty, role: LiquidityRole) -> i64 {
+        let (rate_1e8, per_unit_1e8) = match role {
+            LiquidityRole::Maker => (self.maker_rate_1e8, self.maker_per_unit_1e8),
+            LiquidityRole::Taker => (self.taker_rate_1e8, self.taker_per_unit_1e8),
+        };
 
-    let notional_1e8 = price.notional_i128(qty);
-    let rate_fee = (notional_1e8 * (rate_1e8 as i128)) / SCALE_FACTOR_I128;
-    let unit_fee = ((qty.raw() as i128) * (per_unit_1e8 as i128)) / SCALE_FACTOR_I128;
-    let total = rate_fee + unit_fee;
+        let notional_1e8 = price.notional_i128(qty);
+        let rate_fee = (notional_1e8 * (rate_1e8 as i128)) / SCALE_FACTOR_I128;
+        let unit_fee = ((qty.raw() as i128) * (per_unit_1e8 as i128)) / SCALE_FACTOR_I128;
+        let total = rate_fee + unit_fee;
 
-    if total > i64::MAX as i128 {
-        i64::MAX
-    } else if total < i64::MIN as i128 {
-        i64::MIN
-    } else {
+        if total > i64::MAX as i128 {
+            i64::MAX
+        } else if total < i64::MIN as i128 {
+            i64::MIN
+        } else {
             total as i64
         }
     }
@@ -139,14 +139,14 @@ pub struct IcebergConfig {
 }
 
 impl Default for IcebergConfig {
-  fn default() -> Self {
-     Self {
-       initial_hidden_ratio_bps: 0,
-       replenish_window_ns: 50_000, // 50 microseconds
-       replenish_reserve_bps: 10_000,
-       max_replenishments_per_order: 8,
-     }
-  }
+    fn default() -> Self {
+        Self {
+            initial_hidden_ratio_bps: 0,
+            replenish_window_ns: 50_000, // 50 microseconds
+            replenish_reserve_bps: 10_000,
+            max_replenishments_per_order: 8,
+        }
+    }
 }
 
 /// Configurable integer fill-probability bounds (`0..=10_000` bps; `10_000` == 100%).
@@ -164,14 +164,14 @@ pub struct FillProbabilityBounds {
 }
 
 impl Default for FillProbabilityBounds {
-  fn default() -> Self {
-     Self {
-       optimistic_bps: 10_000,
-       exact_fifo_bps: 10_000,
-       exact_fifo_p_trade_bps: 10_000,
-       conservative_bps: 10_000,
-     }
-  }
+    fn default() -> Self {
+        Self {
+            optimistic_bps: 10_000,
+            exact_fifo_bps: 10_000,
+            exact_fifo_p_trade_bps: 10_000,
+            conservative_bps: 10_000,
+        }
+    }
 }
 
 /// Full configuration for `MatchingSimulator`.
@@ -187,30 +187,30 @@ pub struct SimConfig {
 }
 
 impl SimConfig {
-  #[must_use]
-  pub fn default_for_symbol(symbol_id: SymbolId) -> Self {
-     Self {
-       symbol_id,
-       max_strategy_orders: 4_096,
-       max_historical_orders: 131_072,
-       fill_mode: FillMode::ExactFifo,
-       fees: FeeSchedule::from_tenths_bps(-20, 30), // -2.0 bps maker rebate, +3.0 bps taker fee
-       iceberg: IcebergConfig::default(),
-       prob_bounds: FillProbabilityBounds::default(),
-     }
-  }
+    #[must_use]
+    pub fn default_for_symbol(symbol_id: SymbolId) -> Self {
+        Self {
+            symbol_id,
+            max_strategy_orders: 4_096,
+            max_historical_orders: 131_072,
+            fill_mode: FillMode::ExactFifo,
+            fees: FeeSchedule::from_tenths_bps(-20, 30), // -2.0 bps maker rebate, +3.0 bps taker fee
+            iceberg: IcebergConfig::default(),
+            prob_bounds: FillProbabilityBounds::default(),
+        }
+    }
 
-  /// Computes a conservative `ArenaMemory` byte budget sufficient for `MatchingSimulator::new_in`.
-  #[must_use]
+    /// Computes a conservative `ArenaMemory` byte budget sufficient for `MatchingSimulator::new_in`.
+    #[must_use]
     pub const fn required_arena_bytes(&self) -> usize {
-      let strat_cap = self.max_strategy_orders as usize;
-      let synth_slab_bytes =
-         strat_cap * size_of::<SlabSlot<SyntheticOrder>>() + (strat_cap / 8) + 256;
-      let synth_map_bytes =
-         crate::flat_map::FlatU64Map::<SlabIndex>::required_bytes(strat_cap) + 256;
-      let hist_map_bytes =
-         crate::flat_map::FlatU64Map::<u64>::required_bytes(self.max_historical_orders) + 256;
-      synth_slab_bytes + synth_map_bytes + hist_map_bytes + 4096
+        let strat_cap = self.max_strategy_orders as usize;
+        let synth_slab_bytes =
+            strat_cap * size_of::<SlabSlot<SyntheticOrder>>() + (strat_cap / 8) + 256;
+        let synth_map_bytes =
+            crate::flat_map::FlatU64Map::<SlabIndex>::required_bytes(strat_cap) + 256;
+        let hist_map_bytes =
+            crate::flat_map::FlatU64Map::<u64>::required_bytes(self.max_historical_orders) + 256;
+        synth_slab_bytes + synth_map_bytes + hist_map_bytes + 4096
     }
 }
 
@@ -221,46 +221,46 @@ impl SimConfig {
 pub struct SyntheticOrder {
     // --- Cache line 0 (bytes 0..64): hot queue-position & quantity state ---
     pub strat_order_id: StrategyOrderId, // offset 0..8
-    pub price: Price,              // offset 8..16
-    pub orig_qty: Qty,               // offset 16..24
-    pub leaves_qty: Qty,               // offset 24..32
-    pub filled_qty: Qty,            // offset 32..40
-    pub qty_ahead: Qty,                 // offset 40..48
-    pub qty_behind: Qty,                // offset 48..56
-    pub hidden_qty_ahead: Qty,               // offset 56..64
+    pub price: Price,                    // offset 8..16
+    pub orig_qty: Qty,                   // offset 16..24
+    pub leaves_qty: Qty,                 // offset 24..32
+    pub filled_qty: Qty,                 // offset 32..40
+    pub qty_ahead: Qty,                  // offset 40..48
+    pub qty_behind: Qty,                 // offset 48..56
+    pub hidden_qty_ahead: Qty,           // offset 56..64
 
     // --- Cache line 1 (bytes 64..128): deterministic anchors, fees & intrusive links ---
-    pub insert_ts: TimestampNs, // offset 64..72
+    pub insert_ts: TimestampNs,       // offset 64..72
     pub insert_hist_seq: u64,         // offset 72..80
-    pub insert_synth_seq: u64,          // offset 80..88
-    pub cumulative_fees_1e8: i64, // offset 88..96
+    pub insert_synth_seq: u64,        // offset 80..88
+    pub cumulative_fees_1e8: i64,     // offset 88..96
     pub iceberg_replenish_count: u32, // offset 96..100
-    pub prev_active: SlabIndex, // offset 100..104
-    pub next_active: SlabIndex, // offset 104..108
-    pub symbol_id: SymbolId,            // offset 108..112
-    pub side: Side,             // offset 112..113
-    pub status: SynthOrderStatus, // offset 113..114
-    pub has_exact_anchor: u8,            // offset 114..115
-    pub post_only: u8,             // offset 115..116
-    pub _pad: [u8; 12],           // offset 116..128
+    pub prev_active: SlabIndex,       // offset 100..104
+    pub next_active: SlabIndex,       // offset 104..108
+    pub symbol_id: SymbolId,          // offset 108..112
+    pub side: Side,                   // offset 112..113
+    pub status: SynthOrderStatus,     // offset 113..114
+    pub has_exact_anchor: u8,         // offset 114..115
+    pub post_only: u8,                // offset 115..116
+    pub _pad: [u8; 12],               // offset 116..128
 }
 
 /// Cache-line-aligned (`64B`) execution fill generated for a synthetic strategy order.
 #[repr(C, align(64))]
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub struct StrategyFill {
-   pub strat_order_id: StrategyOrderId, // offset 0..8
-   pub ts: TimestampNs,                 // offset 8..16
-   pub exec_price: Price,             // offset 16..24
-   pub exec_qty: Qty,               // offset 24..32
-   pub leaves_qty: Qty,              // offset 32..40
-   pub notional: Notional,           // offset 40..48
-   pub fee_1e8: i64,               // offset 48..56
-   pub symbol_id: SymbolId,               // offset 56..60
-   pub side: Side,               // offset 60..61
-   pub liquidity: LiquidityRole,      // offset 61..62
-   pub is_complete: u8,               // offset 62..63
-   pub _pad: [u8; 1],             // offset 63..64
+    pub strat_order_id: StrategyOrderId, // offset 0..8
+    pub ts: TimestampNs,                 // offset 8..16
+    pub exec_price: Price,               // offset 16..24
+    pub exec_qty: Qty,                   // offset 24..32
+    pub leaves_qty: Qty,                 // offset 32..40
+    pub notional: Notional,              // offset 40..48
+    pub fee_1e8: i64,                    // offset 48..56
+    pub symbol_id: SymbolId,             // offset 56..60
+    pub side: Side,                      // offset 60..61
+    pub liquidity: LiquidityRole,        // offset 61..62
+    pub is_complete: u8,                 // offset 62..63
+    pub _pad: [u8; 1],                   // offset 63..64
 }
 
 /// Result of submitting or modifying a synthetic strategy order.
@@ -300,23 +300,23 @@ pub enum SimError {
 }
 
 impl From<MemError> for SimError {
-  #[inline]
-  fn from(e: MemError) -> Self {
-     Self::Mem(e)
-  }
+    #[inline]
+    fn from(e: MemError) -> Self {
+        Self::Mem(e)
+    }
 }
 
 impl From<BookError> for SimError {
-  #[inline]
-  fn from(e: BookError) -> Self {
-     Self::Book(e)
-  }
+    #[inline]
+    fn from(e: BookError) -> Self {
+        Self::Book(e)
+    }
 }
 
 const _: () = {
-   assert!(size_of::<SyntheticOrder>() == 128);
-   assert!(align_of::<SyntheticOrder>() == 64);
-   assert!(size_of::<SlabSlot<SyntheticOrder>>() == 128);
-   assert!(size_of::<StrategyFill>() == 64);
-   assert!(align_of::<StrategyFill>() == 64);
+    assert!(size_of::<SyntheticOrder>() == 128);
+    assert!(align_of::<SyntheticOrder>() == 64);
+    assert!(size_of::<SlabSlot<SyntheticOrder>>() == 128);
+    assert!(size_of::<StrategyFill>() == 64);
+    assert!(align_of::<StrategyFill>() == 64);
 };

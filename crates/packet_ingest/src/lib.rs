@@ -4,12 +4,10 @@ pub mod capture;
 pub mod mmap;
 pub mod wire;
 
-pub use capture::{CaptureCursor, CaptureFormat, RawPacketRef,
-LINKTYPE_ETHERNET};
+pub use capture::{CaptureCursor, CaptureFormat, RawPacketRef, LINKTYPE_ETHERNET};
 pub use mmap::MmapCapture;
 pub use wire::{
-    parse_eth_ipv4_udp, read_be_u16, read_be_u32, read_be_u64,
-swap_u16_branchless,
+    parse_eth_ipv4_udp, read_be_u16, read_be_u32, read_be_u64, swap_u16_branchless,
     swap_u32_branchless, swap_u64_branchless, ParsedUdpFrame,
 };
 
@@ -48,7 +46,7 @@ pub enum IngestError {
 #[repr(C, align(64))]
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub struct PacketDescriptor {
-    pub capture_ts: TimestampNs, // offset 0..8
+    pub capture_ts: TimestampNs,  // offset 0..8
     pub exchange_ts: TimestampNs, // offset 8..16
     pub seq_num: SequenceNum,     // offset 16..24
     pub payload_offset: u64,      // offset 24..32 (byte offset in mmap file to UDP payload)
@@ -85,8 +83,7 @@ impl PacketDescriptor {
     /// Zero-copy lookup of the UDP payload slice inside the backing `mmap` bytes.
     #[inline]
     #[must_use]
-    pub fn payload_slice<'a>(&self, capture_bytes: &'a [u8]) ->
-Option<&'a [u8]> {
+    pub fn payload_slice<'a>(&self, capture_bytes: &'a [u8]) -> Option<&'a [u8]> {
         let start = usize::try_from(self.payload_offset).ok()?;
         let end = start.checked_add(self.payload_len as usize)?;
         capture_bytes.get(start..end)
@@ -131,7 +128,7 @@ impl FeedHeaderParser for BigEndianFeedHeader {
         Some(FeedHeaderInfo {
             seq_num: SequenceNum(seq),
             exchange_ts: TimestampNs(exch_ts),
-       })
+        })
     }
 }
 
@@ -181,14 +178,12 @@ impl SequenceTracker {
         let s = seq.0;
         let init_mask = (self.initialized as u64).wrapping_neg();
         // On first packet (`initialized == false`), treat `eff_expected == s` so zero gap is recorded.
-        let eff_expected = (self.expected_seq & init_mask) | (s &
-!init_mask);
+        let eff_expected = (self.expected_seq & init_mask) | (s & !init_mask);
 
         let is_gap = (s > eff_expected) as u8;
-        let is_dup = (self.initialized && s.wrapping_add(1) ==
-eff_expected) as u8;
-        let is_ooo = (self.initialized && s < eff_expected &&
-s.wrapping_add(1) != eff_expected) as u8;
+        let is_dup = (self.initialized && s.wrapping_add(1) == eff_expected) as u8;
+        let is_ooo =
+            (self.initialized && s < eff_expected && s.wrapping_add(1) != eff_expected) as u8;
 
         let gap_mask = (is_gap as u64).wrapping_neg();
         let raw_dropped = s.wrapping_sub(eff_expected) & gap_mask;
@@ -199,15 +194,12 @@ s.wrapping_add(1) != eff_expected) as u8;
         };
 
         // Advance `expected_seq` only when `s >= eff_expected` (first packet, contiguous, or forward gap).
-        let advance_mask = ((s >= eff_expected) as
-u64).wrapping_neg();
-        self.expected_seq = (s.wrapping_add(1) & advance_mask) |
-(eff_expected & !advance_mask);
+        let advance_mask = ((s >= eff_expected) as u64).wrapping_neg();
+        self.expected_seq = (s.wrapping_add(1) & advance_mask) | (eff_expected & !advance_mask);
         self.initialized = true;
 
         self.total_gaps = self.total_gaps.wrapping_add(is_gap as u64);
-        self.total_dropped =
-self.total_dropped.saturating_add(raw_dropped);
+        self.total_dropped = self.total_dropped.saturating_add(raw_dropped);
 
         let flags = ((is_gap as u16) * FLAG_SEQ_GAP)
             | ((is_dup as u16) * FLAG_DUPLICATE)
@@ -241,8 +233,7 @@ pub struct PacketIngestEngine<'a, P = BigEndianFeedHeader> {
 }
 
 impl<'a> PacketIngestEngine<'a, BigEndianFeedHeader> {
-    pub fn from_mmap(capture: &'a MmapCapture) -> Result<Self,
-IngestError> {
+    pub fn from_mmap(capture: &'a MmapCapture) -> Result<Self, IngestError> {
         Self::with_parser(capture.as_bytes(), BigEndianFeedHeader)
     }
 
@@ -252,8 +243,7 @@ IngestError> {
 }
 
 impl<'a, P: FeedHeaderParser> PacketIngestEngine<'a, P> {
-    pub fn with_parser(bytes: &'a [u8], parser: P) -> Result<Self,
-IngestError> {
+    pub fn with_parser(bytes: &'a [u8], parser: P) -> Result<Self, IngestError> {
         let cursor = CaptureCursor::new(bytes)?;
         Ok(Self {
             cursor,
@@ -278,58 +268,54 @@ IngestError> {
     /// Reads and dissects the next valid UDP market-data packet into a `PacketDescriptor`.
     /// Skips non-Ethernet / non-IPv4 / non-UDP packets without allocating.
     #[inline]
-    pub fn next_descriptor(&mut self) ->
-Result<Option<PacketDescriptor>, IngestError> {
+    pub fn next_descriptor(&mut self) -> Result<Option<PacketDescriptor>, IngestError> {
         while let Some(raw) = self.cursor.next_packet()? {
-             self.stats.raw_packets_read += 1;
+            self.stats.raw_packets_read += 1;
 
-             if raw.link_type != LINKTYPE_ETHERNET {
-                 self.stats.skipped_non_udp += 1;
-                 continue;
-             }
+            if raw.link_type != LINKTYPE_ETHERNET {
+                self.stats.skipped_non_udp += 1;
+                continue;
+            }
 
-             let Some(udp) = parse_eth_ipv4_udp(raw.frame) else {
-                 self.stats.skipped_non_udp += 1;
-                 continue;
-             };
+            let Some(udp) = parse_eth_ipv4_udp(raw.frame) else {
+                self.stats.skipped_non_udp += 1;
+                continue;
+            };
 
-             let Some(feed_hdr) = self.parser.parse(udp.payload) else {
-                 self.stats.skipped_malformed_feed += 1;
-                 continue;
-             };
+            let Some(feed_hdr) = self.parser.parse(udp.payload) else {
+                self.stats.skipped_malformed_feed += 1;
+                continue;
+            };
 
-             let seq_check =
-self.seq_tracker.observe(feed_hdr.seq_num);
-             let vlan_flag = (udp.vlan_tagged as u16) *
-FLAG_VLAN_TAGGED;
-             let payload_offset = raw
-                 .frame_offset
-                 .checked_add(udp.payload_offset_in_frame)
-                 .ok_or(IngestError::TruncatedPacket)? as u64;
+            let seq_check = self.seq_tracker.observe(feed_hdr.seq_num);
+            let vlan_flag = (udp.vlan_tagged as u16) * FLAG_VLAN_TAGGED;
+            let payload_offset = raw
+                .frame_offset
+                .checked_add(udp.payload_offset_in_frame)
+                .ok_or(IngestError::TruncatedPacket)? as u64;
 
-             self.stats.descriptors_emitted += 1;
-             self.stats.seq_gap_events = self.seq_tracker.total_gaps();
-             self.stats.seq_dropped_packets =
-self.seq_tracker.total_dropped();
+            self.stats.descriptors_emitted += 1;
+            self.stats.seq_gap_events = self.seq_tracker.total_gaps();
+            self.stats.seq_dropped_packets = self.seq_tracker.total_dropped();
 
-             return Ok(Some(PacketDescriptor {
-                 capture_ts: raw.capture_ts,
-                 exchange_ts: feed_hdr.exchange_ts,
-                 seq_num: feed_hdr.seq_num,
-                 payload_offset,
-                  payload_len: udp.payload.len() as u32,
-                  gap_count: seq_check.gap_count,
-                  src_ip: udp.src_ip,
-                  dst_ip: udp.dst_ip,
-                  src_port: udp.src_port,
-                  dst_port: udp.dst_port,
-                  flags: seq_check.flags | vlan_flag,
-                  seq_gap_flag: seq_check.seq_gap_flag,
-                  _pad: [0u8; 9],
-              }));
-         }
+            return Ok(Some(PacketDescriptor {
+                capture_ts: raw.capture_ts,
+                exchange_ts: feed_hdr.exchange_ts,
+                seq_num: feed_hdr.seq_num,
+                payload_offset,
+                payload_len: udp.payload.len() as u32,
+                gap_count: seq_check.gap_count,
+                src_ip: udp.src_ip,
+                dst_ip: udp.dst_ip,
+                src_port: udp.src_port,
+                dst_port: udp.dst_port,
+                flags: seq_check.flags | vlan_flag,
+                seq_gap_flag: seq_check.seq_gap_flag,
+                _pad: [0u8; 9],
+            }));
+        }
 
-         Ok(None)
+        Ok(None)
     }
 
     /// Streams the entire capture into `producer` using stack-staged batches (`DEFAULT_INGEST_BATCH`)
@@ -338,8 +324,7 @@ self.seq_tracker.total_dropped();
         &mut self,
         producer: &mut SpscProducer<'_, PacketDescriptor, N>,
     ) -> Result<IngestStats, IngestError> {
-        let mut staging = [PacketDescriptor::default();
-DEFAULT_INGEST_BATCH];
+        let mut staging = [PacketDescriptor::default(); DEFAULT_INGEST_BATCH];
 
         loop {
             let mut count = 0usize;
@@ -359,16 +344,15 @@ DEFAULT_INGEST_BATCH];
 
             let mut pushed = 0usize;
             while pushed < count {
-                let n =
-producer.try_push_batch(&staging[pushed..count]);
+                let n = producer.try_push_batch(&staging[pushed..count]);
                 if n == 0 {
                     spin_loop();
-                     } else {
-                         pushed += n;
-                     }
-               }
-          }
+                } else {
+                    pushed += n;
+                }
+            }
+        }
 
-          Ok(self.stats)
-     }
+        Ok(self.stats)
+    }
 }

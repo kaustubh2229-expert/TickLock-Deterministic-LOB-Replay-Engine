@@ -9,11 +9,11 @@ const HUGE_PAGE_2MB: usize = 2 * 1024 * 1024;
 
 struct AssertCacheAligned<const ALIGN: usize>;
 impl<const ALIGN: usize> AssertCacheAligned<ALIGN> {
-     const VALID: () = {
-           assert!(
-                  ALIGN >= CACHE_LINE_SIZE,
-                  "ArenaMemory alignment must be at least 64 bytes"
-           );
+    const VALID: () = {
+        assert!(
+            ALIGN >= CACHE_LINE_SIZE,
+            "ArenaMemory alignment must be at least 64 bytes"
+        );
         assert!(
             ALIGN.is_power_of_two(),
             "ArenaMemory alignment must be a power of two"
@@ -86,8 +86,7 @@ impl ArenaMemory {
         }
 
         let usable_capacity =
-            align_up(config.capacity_bytes,
-CACHE_LINE_SIZE).ok_or(MemError::ArithmeticOverflow)?;
+            align_up(config.capacity_bytes, CACHE_LINE_SIZE).ok_or(MemError::ArithmeticOverflow)?;
 
         let (base, mapped_len, used_huge_pages) =
             Self::os_map(usable_capacity, config.try_huge_pages)?;
@@ -104,10 +103,10 @@ CACHE_LINE_SIZE).ok_or(MemError::ArithmeticOverflow)?;
         Ok(Self {
             base,
             usable_capacity,
-               mapped_len,
-               offset: Cell::new(0),
-               used_huge_pages,
-         })
+            mapped_len,
+            offset: Cell::new(0),
+            used_huge_pages,
+        })
     }
 
     #[cfg(unix)]
@@ -125,16 +124,14 @@ CACHE_LINE_SIZE).ok_or(MemError::ArithmeticOverflow)?;
 
         #[cfg(target_os = "linux")]
         if try_huge_pages {
-            if let Some(huge_len) = align_up(usable_capacity,
-HUGE_PAGE_2MB) {
+            if let Some(huge_len) = align_up(usable_capacity, HUGE_PAGE_2MB) {
                 // SAFETY: Anonymous private mapping with null address hint; checked against MAP_FAILED.
                 let ptr = unsafe {
                     libc::mmap(
                         ptr::null_mut(),
                         huge_len,
                         libc::PROT_READ | libc::PROT_WRITE,
-                        libc::MAP_PRIVATE | libc::MAP_ANONYMOUS |
-libc::MAP_HUGETLB,
+                        libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_HUGETLB,
                         -1,
                         0,
                     )
@@ -150,8 +147,8 @@ libc::MAP_HUGETLB,
         #[cfg(not(target_os = "linux"))]
         let _ = try_huge_pages;
 
-        let mapped_len = align_up(usable_capacity,
-page_size).ok_or(MemError::ArithmeticOverflow)?;
+        let mapped_len =
+            align_up(usable_capacity, page_size).ok_or(MemError::ArithmeticOverflow)?;
 
         // SAFETY: Anonymous private mapping with null address hint; checked against MAP_FAILED.
         let ptr = unsafe {
@@ -166,9 +163,7 @@ page_size).ok_or(MemError::ArithmeticOverflow)?;
         };
 
         if ptr == libc::MAP_FAILED {
-            let err = std::io::Error::last_os_error()
-                .raw_os_error()
-                .unwrap_or(-1);
+            let err = std::io::Error::last_os_error().raw_os_error().unwrap_or(-1);
             return Err(MemError::OsMappingFailed(err));
         }
 
@@ -177,13 +172,11 @@ page_size).ok_or(MemError::ArithmeticOverflow)?;
             // Best-effort transparent huge-page hint when explicit MAP_HUGETLB is unavailable.
             // SAFETY: `ptr` is a valid mapping of `mapped_len` bytes.
             unsafe {
-                let _ = libc::madvise(ptr, mapped_len,
-libc::MADV_HUGEPAGE);
+                let _ = libc::madvise(ptr, mapped_len, libc::MADV_HUGEPAGE);
             }
         }
 
-        let base =
-NonNull::new(ptr.cast::<u8>()).ok_or(MemError::OsMappingFailed(-1))?;
+        let base = NonNull::new(ptr.cast::<u8>()).ok_or(MemError::OsMappingFailed(-1))?;
         Ok((base, mapped_len, false))
     }
 
@@ -194,14 +187,12 @@ NonNull::new(ptr.cast::<u8>()).ok_or(MemError::OsMappingFailed(-1))?;
     ) -> Result<(NonNull<u8>, usize, bool), MemError> {
         use std::alloc::{alloc_zeroed, Layout};
 
-        let mapped_len = align_up(usable_capacity,
-4096).ok_or(MemError::ArithmeticOverflow)?;
-        let layout = Layout::from_size_align(mapped_len, 4096)
-            .map_err(|_| MemError::ArithmeticOverflow)?;
+        let mapped_len = align_up(usable_capacity, 4096).ok_or(MemError::ArithmeticOverflow)?;
+        let layout =
+            Layout::from_size_align(mapped_len, 4096).map_err(|_| MemError::ArithmeticOverflow)?;
         // SAFETY: `layout` has non-zero size and power-of-two alignment.
         let ptr = unsafe { alloc_zeroed(layout) };
-        let base =
-NonNull::new(ptr).ok_or(MemError::OsMappingFailed(-1))?;
+        let base = NonNull::new(ptr).ok_or(MemError::OsMappingFailed(-1))?;
         Ok((base, mapped_len, false))
     }
 
@@ -249,29 +240,25 @@ NonNull::new(ptr).ok_or(MemError::OsMappingFailed(-1))?;
 
     /// Bump-allocates `byte_len` bytes aligned to compile-time `ALIGN` (>= 64, power of two).
     #[inline]
-    pub fn alloc_raw<const ALIGN: usize>(&self, byte_len: usize) ->
-Result<NonNull<u8>, MemError> {
+    pub fn alloc_raw<const ALIGN: usize>(&self, byte_len: usize) -> Result<NonNull<u8>, MemError> {
         let () = AssertCacheAligned::<ALIGN>::VALID;
 
         let current = self.offset.get();
-        let aligned = align_up(current,
-ALIGN).ok_or(MemError::ArithmeticOverflow)?;
+        let aligned = align_up(current, ALIGN).ok_or(MemError::ArithmeticOverflow)?;
         let end = aligned
             .checked_add(byte_len)
             .ok_or(MemError::ArithmeticOverflow)?;
 
         if end > self.usable_capacity {
             return Err(MemError::ArenaExhausted {
-                 requested: byte_len,
-                 remaining:
-self.usable_capacity.saturating_sub(aligned),
+                requested: byte_len,
+                remaining: self.usable_capacity.saturating_sub(aligned),
             });
         }
 
         self.offset.set(end);
         // SAFETY: `aligned <= end <= self.usable_capacity <= self.mapped_len`, and `self.base` is non-null.
-        let ptr = unsafe {
-NonNull::new_unchecked(self.base.as_ptr().add(aligned)) };
+        let ptr = unsafe { NonNull::new_unchecked(self.base.as_ptr().add(aligned)) };
         debug_assert_eq!(ptr.as_ptr() as usize % ALIGN, 0);
         Ok(ptr)
     }
@@ -286,8 +273,8 @@ NonNull::new_unchecked(self.base.as_ptr().add(aligned)) };
         let () = AssertTypedLayout::<T, ALIGN>::VALID;
 
         let byte_len = count
-           .checked_mul(size_of::<T>())
-           .ok_or(MemError::ArithmeticOverflow)?;
+            .checked_mul(size_of::<T>())
+            .ok_or(MemError::ArithmeticOverflow)?;
 
         let raw = self.alloc_raw::<ALIGN>(byte_len)?;
         if byte_len > 0 {
@@ -313,16 +300,14 @@ impl Drop for ArenaMemory {
         {
             // SAFETY: `self.base` and `self.mapped_len` were produced by `libc::mmap` in `os_map`.
             unsafe {
-                let _ = libc::munmap(self.base.as_ptr().cast(),
-self.mapped_len);
+                let _ = libc::munmap(self.base.as_ptr().cast(), self.mapped_len);
             }
         }
 
         #[cfg(not(unix))]
         {
             use std::alloc::{dealloc, Layout};
-            if let Ok(layout) =
-Layout::from_size_align(self.mapped_len, 4096) {
+            if let Ok(layout) = Layout::from_size_align(self.mapped_len, 4096) {
                 // SAFETY: `self.base` was allocated with the exact same `layout` in `os_map`.
                 unsafe {
                     dealloc(self.base.as_ptr(), layout);
@@ -338,8 +323,7 @@ mod tests {
 
     #[test]
     fn arena_bump_alignment_and_reset() {
-        let mut arena =
-ArenaMemory::new(ArenaConfig::new(8192)).expect("arena creation");
+        let mut arena = ArenaMemory::new(ArenaConfig::new(8192)).expect("arena creation");
         assert_eq!(arena.base_addr() % CACHE_LINE_SIZE, 0);
         assert_eq!(arena.capacity(), 8192);
 
@@ -354,8 +338,8 @@ ArenaMemory::new(ArenaConfig::new(8192)).expect("arena creation");
         assert!(p3.as_ptr() as usize >= p2.as_ptr() as usize + 32);
 
         assert!(matches!(
-             arena.alloc_raw::<64>(8192),
-             Err(MemError::ArenaExhausted { .. })
+            arena.alloc_raw::<64>(8192),
+            Err(MemError::ArenaExhausted { .. })
         ));
 
         arena.reset();

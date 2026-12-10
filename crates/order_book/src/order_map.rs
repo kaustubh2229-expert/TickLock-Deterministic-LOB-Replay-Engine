@@ -7,33 +7,33 @@ use mem_infra::{ArenaMemory, MemError, SlabIndex, CACHE_LINE_SIZE};
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default)]
 struct MapSlot {
-     key: u64,
-     value: SlabIndex,
-     /// `0` = empty slot; `>= 1` = occupied with probe distance `psl - 1`.
-     psl: u32,
+    key: u64,
+    value: SlabIndex,
+    /// `0` = empty slot; `>= 1` = occupied with probe distance `psl - 1`.
+    psl: u32,
 }
 
 const _: () = {
-     assert!(size_of::<MapSlot>() == 16);
+    assert!(size_of::<MapSlot>() == 16);
 };
 
 #[inline(always)]
 const fn hash_order_id(key: u64) -> usize {
-     let mut x = key.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-     x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-     x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-     (x ^ (x >> 31)) as usize
+    let mut x = key.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    (x ^ (x >> 31)) as usize
 }
 
 /// Fixed-capacity Robin Hood open-addressing flat hash map (`OrderId -> SlabIndex`)
 /// backed by `ArenaMemory` with backward-shift deletion and zero dynamic resizing.
 pub struct OrderMap<'arena> {
-     slots: NonNull<MapSlot>,
-     capacity: usize,
-     mask: usize,
-     len: usize,
-     max_load: usize,
-     _marker: PhantomData<&'arena mut [MapSlot]>,
+    slots: NonNull<MapSlot>,
+    capacity: usize,
+    mask: usize,
+    len: usize,
+    max_load: usize,
+    _marker: PhantomData<&'arena mut [MapSlot]>,
 }
 
 // SAFETY: Exclusively owns its arena slice for `'arena`. unsafe impl Send for OrderMap<'_> {}
@@ -58,14 +58,12 @@ impl<'arena> OrderMap<'arena> {
     }
 
     /// Carves the flat map out of `arena` during `SimPhase::Init`.
-    pub fn new_in(arena: &'arena ArenaMemory, max_entries: usize) ->
-Result<Self, MemError> {
+    pub fn new_in(arena: &'arena ArenaMemory, max_entries: usize) -> Result<Self, MemError> {
         if max_entries == 0 {
             return Err(MemError::ZeroCapacity);
         }
         let capacity = Self::table_capacity_for(max_entries);
-        let slots = arena.alloc_zeroed_array::<MapSlot,
-CACHE_LINE_SIZE>(capacity)?;
+        let slots = arena.alloc_zeroed_array::<MapSlot, CACHE_LINE_SIZE>(capacity)?;
         Ok(Self {
             slots,
             capacity,
@@ -102,26 +100,25 @@ CACHE_LINE_SIZE>(capacity)?;
         let mut idx = hash_order_id(key) & self.mask;
         let mut psl = 1u32;
 
-         loop {
-             // SAFETY: `idx <= self.mask < self.capacity`.
-             let slot = unsafe { *self.slots.as_ptr().add(idx) };
-             if slot.psl == 0 || psl > slot.psl {
-                 return None;
-             }
-             if slot.key == key {
-                 return Some(slot.value);
-             }
-             idx = (idx + 1) & self.mask;
-             psl += 1;
-         }
+        loop {
+            // SAFETY: `idx <= self.mask < self.capacity`.
+            let slot = unsafe { *self.slots.as_ptr().add(idx) };
+            if slot.psl == 0 || psl > slot.psl {
+                return None;
+            }
+            if slot.key == key {
+                return Some(slot.value);
+            }
+            idx = (idx + 1) & self.mask;
+            psl += 1;
+        }
     }
 
     /// Inserts `(order_id, slab_idx)` using Robin Hood displacement.
     /// Returns `Ok(true)` on insert, `Ok(false)` if `order_id` already exists (no mutation),
     /// or `Err(())` if the fixed `max_load` capacity is exhausted.
     #[inline]
-    pub fn insert(&mut self, order_id: OrderId, slab_idx: SlabIndex)
--> Result<bool, ()> {
+    pub fn insert(&mut self, order_id: OrderId, slab_idx: SlabIndex) -> Result<bool, ()> {
         if self.len >= self.max_load {
             return Err(());
         }
@@ -179,32 +176,30 @@ CACHE_LINE_SIZE>(capacity)?;
             // SAFETY: `idx <= self.mask < self.capacity`.
             let slot = unsafe { *self.slots.as_ptr().add(idx) };
             if slot.psl == 0 || psl > slot.psl {
-                 return None;
+                return None;
             }
             if slot.key == key {
-                 let removed_val = slot.value;
-                 // Backward-shift all displaced entries belonging to this cluster.
-                 loop {
-                     let next_idx = (idx + 1) & self.mask;
-                     // SAFETY: Both `idx` and `next_idx` are `< self.capacity`.
-                     unsafe {
-                         let next_slot =
-*self.slots.as_ptr().add(next_idx);
-                         if next_slot.psl <= 1 {
-                             *self.slots.as_ptr().add(idx) =
-MapSlot::default();
-                             break;
-                         }
-                         *self.slots.as_ptr().add(idx) = MapSlot {
-                             key: next_slot.key,
-                             value: next_slot.value,
-                             psl: next_slot.psl - 1,
-                         };
-                     }
-                     idx = next_idx;
-                 }
-                 self.len -= 1;
-                 return Some(removed_val);
+                let removed_val = slot.value;
+                // Backward-shift all displaced entries belonging to this cluster.
+                loop {
+                    let next_idx = (idx + 1) & self.mask;
+                    // SAFETY: Both `idx` and `next_idx` are `< self.capacity`.
+                    unsafe {
+                        let next_slot = *self.slots.as_ptr().add(next_idx);
+                        if next_slot.psl <= 1 {
+                            *self.slots.as_ptr().add(idx) = MapSlot::default();
+                            break;
+                        }
+                        *self.slots.as_ptr().add(idx) = MapSlot {
+                            key: next_slot.key,
+                            value: next_slot.value,
+                            psl: next_slot.psl - 1,
+                        };
+                    }
+                    idx = next_idx;
+                }
+                self.len -= 1;
+                return Some(removed_val);
             }
             idx = (idx + 1) & self.mask;
             psl += 1;

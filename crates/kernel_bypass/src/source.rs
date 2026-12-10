@@ -4,9 +4,8 @@ use core::hint::spin_loop;
 use core_types::TimestampNs;
 use mem_infra::SpscProducer;
 use packet_ingest::{
-   parse_eth_ipv4_udp, BigEndianFeedHeader, CaptureCursor, FeedHeaderParser,
-MmapCapture,
-   PacketDescriptor, SequenceTracker, FLAG_VLAN_TAGGED, LINKTYPE_ETHERNET,
+    parse_eth_ipv4_udp, BigEndianFeedHeader, CaptureCursor, FeedHeaderParser, MmapCapture,
+    PacketDescriptor, SequenceTracker, FLAG_VLAN_TAGGED, LINKTYPE_ETHERNET,
 };
 
 /// Zero-copy L2 Ethernet frame reference yielded inside `PacketSource::poll_burst`.
@@ -40,55 +39,54 @@ pub struct MmapPcapSource<'a> {
 }
 
 impl<'a> MmapPcapSource<'a> {
-  pub fn from_mmap(capture: &'a MmapCapture) -> Result<Self, BypassError> {
-     let cursor = CaptureCursor::new(capture.as_bytes())?;
-     Ok(Self { cursor, eof: false })
-  }
+    pub fn from_mmap(capture: &'a MmapCapture) -> Result<Self, BypassError> {
+        let cursor = CaptureCursor::new(capture.as_bytes())?;
+        Ok(Self { cursor, eof: false })
+    }
 
     pub fn from_bytes(bytes: &'a [u8]) -> Result<Self, BypassError> {
-      let cursor = CaptureCursor::new(bytes)?;
+        let cursor = CaptureCursor::new(bytes)?;
         Ok(Self { cursor, eof: false })
     }
 }
 
 impl PacketSource for MmapPcapSource<'_> {
-  #[inline]
-  fn poll_burst<F>(&mut self, max_burst: usize, mut on_frame: F) -> Result<usize,
-BypassError>
-  where
-     F: FnMut(&RawFrame<'_>),
-  {
-     if self.eof || max_burst == 0 {
-         return Ok(0);
-     }
+    #[inline]
+    fn poll_burst<F>(&mut self, max_burst: usize, mut on_frame: F) -> Result<usize, BypassError>
+    where
+        F: FnMut(&RawFrame<'_>),
+    {
+        if self.eof || max_burst == 0 {
+            return Ok(0);
+        }
 
         let mut count = 0usize;
         while count < max_burst {
-           match self.cursor.next_packet()? {
-             Some(raw) => {
-                let frame = RawFrame {
-                   capture_ts: raw.capture_ts,
-                   rx_tsc: rdtscp(),
-                   frame_offset: raw.frame_offset as u64,
-                   link_type: raw.link_type,
-                   rx_queue: 0,
-                   frame: raw.frame,
-                };
-                on_frame(&frame);
-                count += 1;
-             }
-             None => {
-                self.eof = true;
-                break;
-             }
-           }
+            match self.cursor.next_packet()? {
+                Some(raw) => {
+                    let frame = RawFrame {
+                        capture_ts: raw.capture_ts,
+                        rx_tsc: rdtscp(),
+                        frame_offset: raw.frame_offset as u64,
+                        link_type: raw.link_type,
+                        rx_queue: 0,
+                        frame: raw.frame,
+                    };
+                    on_frame(&frame);
+                    count += 1;
+                }
+                None => {
+                    self.eof = true;
+                    break;
+                }
+            }
         }
         Ok(count)
     }
 
     #[inline]
     fn is_exhausted(&self) -> bool {
-       self.eof
+        self.eof
     }
 }
 /// Static enum dispatch across compiled packet backends (zero `dyn`, zero heap boxing).
@@ -101,29 +99,29 @@ pub enum StaticPacketSource<'a> {
 }
 
 impl PacketSource for StaticPacketSource<'_> {
-  #[inline]
-  fn poll_burst<F>(&mut self, max_burst: usize, on_frame: F) -> Result<usize, BypassError>
-  where
-     F: FnMut(&RawFrame<'_>),
-  {
-     match self {
-        Self::MmapPcap(s) => s.poll_burst(max_burst, on_frame),
-        #[cfg(feature = "dpdk")]
-        Self::Dpdk(s) => s.poll_burst(max_burst, on_frame),
-        #[cfg(feature = "ef_vi")]
-        Self::EfVi(s) => s.poll_burst(max_burst, on_frame),
-     }
-  }
+    #[inline]
+    fn poll_burst<F>(&mut self, max_burst: usize, on_frame: F) -> Result<usize, BypassError>
+    where
+        F: FnMut(&RawFrame<'_>),
+    {
+        match self {
+            Self::MmapPcap(s) => s.poll_burst(max_burst, on_frame),
+            #[cfg(feature = "dpdk")]
+            Self::Dpdk(s) => s.poll_burst(max_burst, on_frame),
+            #[cfg(feature = "ef_vi")]
+            Self::EfVi(s) => s.poll_burst(max_burst, on_frame),
+        }
+    }
 
     #[inline]
     fn is_exhausted(&self) -> bool {
-       match self {
-          Self::MmapPcap(s) => s.is_exhausted(),
-          #[cfg(feature = "dpdk")]
-          Self::Dpdk(s) => s.is_exhausted(),
-          #[cfg(feature = "ef_vi")]
-          Self::EfVi(s) => s.is_exhausted(),
-       }
+        match self {
+            Self::MmapPcap(s) => s.is_exhausted(),
+            #[cfg(feature = "dpdk")]
+            Self::Dpdk(s) => s.is_exhausted(),
+            #[cfg(feature = "ef_vi")]
+            Self::EfVi(s) => s.is_exhausted(),
+        }
     }
 }
 
@@ -137,100 +135,100 @@ pub struct BypassIngestRunner<S, P = BigEndianFeedHeader> {
 }
 
 impl<S: PacketSource> BypassIngestRunner<S, BigEndianFeedHeader> {
-  #[must_use]
-  pub const fn new(source: S) -> Self {
-     Self::with_parser(source, BigEndianFeedHeader)
-  }
+    #[must_use]
+    pub const fn new(source: S) -> Self {
+        Self::with_parser(source, BigEndianFeedHeader)
+    }
 }
 
 impl<S: PacketSource, P: FeedHeaderParser> BypassIngestRunner<S, P> {
-  #[must_use]
-  pub const fn with_parser(source: S, parser: P) -> Self {
-     Self {
-       source,
-       parser,
-       seq_tracker: SequenceTracker::new(),
-       stats: BypassStats::ZERO,
-     }
-  }
+    #[must_use]
+    pub const fn with_parser(source: S, parser: P) -> Self {
+        Self {
+            source,
+            parser,
+            seq_tracker: SequenceTracker::new(),
+            stats: BypassStats::ZERO,
+        }
+    }
 
     #[inline]
     #[must_use]
     pub const fn stats(&self) -> BypassStats {
-       self.stats
+        self.stats
     }
 
     #[inline]
     #[must_use]
     pub fn source(&self) -> &S {
-       &self.source
+        &self.source
     }
 
-  /// Executes one busy-poll burst of up to `BATCH` frames (`<= 64`), dissects Ethernet II / IPv4 / UDP
-  /// zero-copy, tracks sequence gaps, and publishes `PacketDescriptor`s to `producer`.
-  #[inline]
-  pub fn poll_and_publish<const N: usize, const BATCH: usize>(
-      &mut self,
-      producer: &mut SpscProducer<'_, PacketDescriptor, N>,
-  ) -> Result<usize, BypassError> {
-      let mut staging = [PacketDescriptor::default(); BATCH];
-      let mut staged = 0usize;
-let parser = &self.parser;
-let seq_tracker = &mut self.seq_tracker;
-let stats = &mut self.stats;
+    /// Executes one busy-poll burst of up to `BATCH` frames (`<= 64`), dissects Ethernet II / IPv4 / UDP
+    /// zero-copy, tracks sequence gaps, and publishes `PacketDescriptor`s to `producer`.
+    #[inline]
+    pub fn poll_and_publish<const N: usize, const BATCH: usize>(
+        &mut self,
+        producer: &mut SpscProducer<'_, PacketDescriptor, N>,
+    ) -> Result<usize, BypassError> {
+        let mut staging = [PacketDescriptor::default(); BATCH];
+        let mut staged = 0usize;
+        let parser = &self.parser;
+        let seq_tracker = &mut self.seq_tracker;
+        let stats = &mut self.stats;
 
-let raw_rx = self.source.poll_burst(BATCH, |raw| {
-   stats.raw_frames_polled += 1;
+        let raw_rx = self.source.poll_burst(BATCH, |raw| {
+            stats.raw_frames_polled += 1;
 
-  if raw.link_type != LINKTYPE_ETHERNET {
-      stats.skipped_non_udp += 1;
-      return;
-  }
-  let Some(udp) = parse_eth_ipv4_udp(raw.frame) else {
-      stats.skipped_non_udp += 1;
-      return;
-  };
-  let Some(feed) = parser.parse(udp.payload) else {
-      stats.skipped_malformed_feed += 1;
-      return;
-  };
+            if raw.link_type != LINKTYPE_ETHERNET {
+                stats.skipped_non_udp += 1;
+                return;
+            }
+            let Some(udp) = parse_eth_ipv4_udp(raw.frame) else {
+                stats.skipped_non_udp += 1;
+                return;
+            };
+            let Some(feed) = parser.parse(udp.payload) else {
+                stats.skipped_malformed_feed += 1;
+                return;
+            };
 
-  let seq_check = seq_tracker.observe(feed.seq_num);
-  let vlan_flag = (udp.vlan_tagged as u16) * FLAG_VLAN_TAGGED;
+            let seq_check = seq_tracker.observe(feed.seq_num);
+            let vlan_flag = (udp.vlan_tagged as u16) * FLAG_VLAN_TAGGED;
 
-   staging[staged] = PacketDescriptor {
-      capture_ts: raw.capture_ts,
-      exchange_ts: feed.exchange_ts,
-      seq_num: feed.seq_num,
-      payload_offset: raw
-         .frame_offset
-         .saturating_add(udp.payload_offset_in_frame as u64),
-      payload_len: udp.payload.len() as u32,
-      gap_count: seq_check.gap_count,
-      src_ip: udp.src_ip,
-      dst_ip: udp.dst_ip,
-      src_port: udp.src_port,
-      dst_port: udp.dst_port,
-      flags: seq_check.flags | vlan_flag,
-      seq_gap_flag: seq_check.seq_gap_flag,
-      _pad: [0u8; 9],
-   };
-   staged += 1;
-})?;
+            staging[staged] = PacketDescriptor {
+                capture_ts: raw.capture_ts,
+                exchange_ts: feed.exchange_ts,
+                seq_num: feed.seq_num,
+                payload_offset: raw
+                    .frame_offset
+                    .saturating_add(udp.payload_offset_in_frame as u64),
+                payload_len: udp.payload.len() as u32,
+                gap_count: seq_check.gap_count,
+                src_ip: udp.src_ip,
+                dst_ip: udp.dst_ip,
+                src_port: udp.src_port,
+                dst_port: udp.dst_port,
+                flags: seq_check.flags | vlan_flag,
+                seq_gap_flag: seq_check.seq_gap_flag,
+                _pad: [0u8; 9],
+            };
+            staged += 1;
+        })?;
 
-if raw_rx == 0 {
+        if raw_rx == 0 {
             stats.empty_polls += 1;
             return Ok(0);
         }
 
         let mut pushed = 0usize;
         while pushed < staged {
-           let n = producer.try_push_batch(&staging[pushed..staged]);
-           if n == 0 {
-               spin_loop();
-           } else {
-               pushed += n;
-           }
+            let n = producer.try_push_batch(&staging[pushed..staged]);
+            if n == 0 {
+                spin_loop();
+            } else {
+                pushed += n;
+            }
         }
 
         self.stats.descriptors_published += staged as u64;
@@ -245,7 +243,7 @@ if raw_rx == 0 {
         producer: &mut SpscProducer<'_, PacketDescriptor, N>,
     ) -> Result<BypassStats, BypassError> {
         while !self.source.is_exhausted() {
-          let _ = self.poll_and_publish::<N, 64>(producer)?;
+            let _ = self.poll_and_publish::<N, 64>(producer)?;
         }
         Ok(self.stats)
     }

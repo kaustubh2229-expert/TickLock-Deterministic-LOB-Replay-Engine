@@ -18,8 +18,7 @@ impl OrderBookEngine {
         }
     }
 
-    pub fn on_event(&mut self, event: &MarketEvent) -> Result<u64,
-core_types::ClockError> {
+    pub fn on_event(&mut self, event: &MarketEvent) -> Result<u64, core_types::ClockError> {
         self.clock.advance(event.recv_ts)
     }
 }

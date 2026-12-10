@@ -14,30 +14,30 @@ pub const TSC_SHIFT_DEFAULT: u32 = 32;
 pub fn rdtscp_raw() -> (u64, u32) {
     #[cfg(target_arch = "x86_64")]
     {
-       let mut aux: u32 = 0;
-       // SAFETY: `rdtscp` is baseline on modern x86_64 server CPUs (AMD64/Intel Nehalem+);
-       // reads only hardware timestamp counter and IA32_TSC_AUX into registers.
-       let tsc = unsafe { core::arch::x86_64::__rdtscp(&mut aux) };
-       (tsc, aux)
+        let mut aux: u32 = 0;
+        // SAFETY: `rdtscp` is baseline on modern x86_64 server CPUs (AMD64/Intel Nehalem+);
+        // reads only hardware timestamp counter and IA32_TSC_AUX into registers.
+        let tsc = unsafe { core::arch::x86_64::__rdtscp(&mut aux) };
+        (tsc, aux)
     }
-  #[cfg(target_arch = "aarch64")]
-  {
-     let cnt: u64;
-     // SAFETY: Reading EL0 virtual counter register `cntvct_el0` with `isb` barrier is unprivileged.
-     unsafe {
-        core::arch::asm!(
-           "isb",
-           "mrs {cnt}, cntvct_el0",
-           cnt = out(reg) cnt,
-           options(nomem, nostack, preserves_flags)
-        );
-     }
-     (cnt, 0)
-  }
+    #[cfg(target_arch = "aarch64")]
+    {
+        let cnt: u64;
+        // SAFETY: Reading EL0 virtual counter register `cntvct_el0` with `isb` barrier is unprivileged.
+        unsafe {
+            core::arch::asm!(
+               "isb",
+               "mrs {cnt}, cntvct_el0",
+               cnt = out(reg) cnt,
+               options(nomem, nostack, preserves_flags)
+            );
+        }
+        (cnt, 0)
+    }
 
     #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
     {
-       (0, 0)
+        (0, 0)
     }
 }
 
@@ -70,93 +70,93 @@ pub struct TscCalibrator {
 }
 
 const _: () = {
-   assert!(size_of::<TscCalibrator>() == 64);
-   assert!(align_of::<TscCalibrator>() == 64);
+    assert!(size_of::<TscCalibrator>() == 64);
+    assert!(align_of::<TscCalibrator>() == 64);
 };
 
 impl TscCalibrator {
-  /// Deterministic constructor from a known TSC frequency in Hz (no OS sleep, ideal for tests).
-  pub fn from_hz(tsc_hz: u64, base_tsc: u64, base_ns: u64) -> Result<Self, BypassError> {
-      if tsc_hz == 0 {
-          return Err(BypassError::InvalidConfig("tsc_hz must be non-zero"));
-      }
-      let (mult, shift) = compute_mult_shift(1_000_000_000, tsc_hz)?;
-      Ok(Self {
-          base_tsc,
-          base_ns,
-          mult,
-          tsc_hz,
-          shift,
-          _pad: [0u8; 28],
-      })
-  }
+    /// Deterministic constructor from a known TSC frequency in Hz (no OS sleep, ideal for tests).
+    pub fn from_hz(tsc_hz: u64, base_tsc: u64, base_ns: u64) -> Result<Self, BypassError> {
+        if tsc_hz == 0 {
+            return Err(BypassError::InvalidConfig("tsc_hz must be non-zero"));
+        }
+        let (mult, shift) = compute_mult_shift(1_000_000_000, tsc_hz)?;
+        Ok(Self {
+            base_tsc,
+            base_ns,
+            mult,
+            tsc_hz,
+            shift,
+            _pad: [0u8; 28],
+        })
+    }
 
-  /// Calibrates `RDTSCP` against Linux `CLOCK_MONOTONIC_RAW` over `window_ms` milliseconds
-  /// during `SimPhase::Init`.
-  #[cfg(unix)]
-  pub fn calibrate(window_ms: u32) -> Result<Self, BypassError> {
-      let dur_ms = window_ms.max(5) as u64;
-      let t0_ns = monotonic_raw_ns()?;
-      let c0 = rdtscp();
+    /// Calibrates `RDTSCP` against Linux `CLOCK_MONOTONIC_RAW` over `window_ms` milliseconds
+    /// during `SimPhase::Init`.
+    #[cfg(unix)]
+    pub fn calibrate(window_ms: u32) -> Result<Self, BypassError> {
+        let dur_ms = window_ms.max(5) as u64;
+        let t0_ns = monotonic_raw_ns()?;
+        let c0 = rdtscp();
 
-      let target_ns = t0_ns.saturating_add(dur_ms.saturating_mul(1_000_000));
-      loop {
-         let now = monotonic_raw_ns()?;
-         if now >= target_ns {
-             let c1 = rdtscp();
-            let delta_ns = now.saturating_sub(t0_ns);
-            let delta_cycles = c1.saturating_sub(c0);
-            if delta_ns == 0 || delta_cycles == 0 {
-                return Err(BypassError::CalibrationFailed);
+        let target_ns = t0_ns.saturating_add(dur_ms.saturating_mul(1_000_000));
+        loop {
+            let now = monotonic_raw_ns()?;
+            if now >= target_ns {
+                let c1 = rdtscp();
+                let delta_ns = now.saturating_sub(t0_ns);
+                let delta_cycles = c1.saturating_sub(c0);
+                if delta_ns == 0 || delta_cycles == 0 {
+                    return Err(BypassError::CalibrationFailed);
+                }
+
+                let (mult, shift) = compute_mult_shift(delta_ns, delta_cycles)?;
+                let tsc_hz = (((delta_cycles as u128) * 1_000_000_000u128) / (delta_ns as u128))
+                    .min(u64::MAX as u128) as u64;
+
+                return Ok(Self {
+                    base_tsc: c1,
+                    base_ns: now,
+                    mult,
+                    tsc_hz,
+                    shift,
+                    _pad: [0u8; 28],
+                });
             }
+            core::hint::spin_loop();
+        }
+    }
 
-            let (mult, shift) = compute_mult_shift(delta_ns, delta_cycles)?;
-            let tsc_hz = (((delta_cycles as u128) * 1_000_000_000u128) / (delta_ns as u128))
-               .min(u64::MAX as u128) as u64;
+    /// Fallback calibration on non-Unix hosts using a 3.0 GHz nominal reference.
+    #[cfg(not(unix))]
+    pub fn calibrate(_window_ms: u32) -> Result<Self, BypassError> {
+        Self::from_hz(3_000_000_000, rdtscp(), 0)
+    }
 
-            return Ok(Self {
-                base_tsc: c1,
-                base_ns: now,
-                mult,
-                tsc_hz,
-                shift,
-                _pad: [0u8; 28],
-            });
-          }
-          core::hint::spin_loop();
-      }
-  }
+    /// Converts an elapsed cycle delta into nanoseconds using exact fixed-point integer math.
+    #[inline(always)]
+    #[must_use]
+    pub const fn cycles_to_ns(&self, delta_cycles: u64) -> u64 {
+        let half = 1u128 << (self.shift - 1);
+        let wide = ((delta_cycles as u128) * (self.mult as u128) + half) >> self.shift;
+        if wide > u64::MAX as u128 {
+            u64::MAX
+        } else {
+            wide as u64
+        }
+    }
 
-  /// Fallback calibration on non-Unix hosts using a 3.0 GHz nominal reference.
-  #[cfg(not(unix))]
-  pub fn calibrate(_window_ms: u32) -> Result<Self, BypassError> {
-      Self::from_hz(3_000_000_000, rdtscp(), 0)
-  }
-
-  /// Converts an elapsed cycle delta into nanoseconds using exact fixed-point integer math.
-  #[inline(always)]
-  #[must_use]
-  pub const fn cycles_to_ns(&self, delta_cycles: u64) -> u64 {
-      let half = 1u128 << (self.shift - 1);
-      let wide = ((delta_cycles as u128) * (self.mult as u128) + half) >> self.shift;
-      if wide > u64::MAX as u128 {
-         u64::MAX
-      } else {
-         wide as u64
-      }
-  }
-
-  /// Converts a raw `RDTSCP` reading into a calibrated monotonic `TimestampNs` (zero syscalls).
+    /// Converts a raw `RDTSCP` reading into a calibrated monotonic `TimestampNs` (zero syscalls).
     #[inline(always)]
     #[must_use]
     pub const fn tsc_to_timestamp(&self, tsc: u64) -> TimestampNs {
-       if tsc >= self.base_tsc {
-           let delta_ns = self.cycles_to_ns(tsc - self.base_tsc);
-           TimestampNs(self.base_ns.saturating_add(delta_ns))
-       } else {
-           let delta_ns = self.cycles_to_ns(self.base_tsc - tsc);
-           TimestampNs(self.base_ns.saturating_sub(delta_ns))
-       }
+        if tsc >= self.base_tsc {
+            let delta_ns = self.cycles_to_ns(tsc - self.base_tsc);
+            TimestampNs(self.base_ns.saturating_add(delta_ns))
+        } else {
+            let delta_ns = self.cycles_to_ns(self.base_tsc - tsc);
+            TimestampNs(self.base_ns.saturating_sub(delta_ns))
+        }
     }
 
     /// Reads `RDTSCP` and returns the calibrated `TimestampNs` directly on the hot path.
@@ -168,8 +168,7 @@ impl TscCalibrator {
 }
 
 /// Computes `(mult, shift)` maximizing fractional precision while guaranteeing `mult <= u64::MAX`.
-const fn compute_mult_shift(delta_ns: u64, delta_cycles: u64) -> Result<(u64, u32),
-BypassError> {
+const fn compute_mult_shift(delta_ns: u64, delta_cycles: u64) -> Result<(u64, u32), BypassError> {
     if delta_ns == 0 || delta_cycles == 0 {
         return Err(BypassError::CalibrationFailed);
     }
@@ -189,9 +188,9 @@ BypassError> {
 
 #[cfg(unix)]
 fn monotonic_raw_ns() -> Result<u64, BypassError> {
-   let mut ts = libc::timespec {
-      tv_sec: 0,
-      tv_nsec: 0,
+    let mut ts = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
     };
     #[cfg(target_os = "linux")]
     let clock_id = libc::CLOCK_MONOTONIC_RAW;
@@ -216,23 +215,23 @@ pub fn pin_current_thread_to_core(core_id: usize) -> Result<(), BypassError> {
         return Err(BypassError::InvalidConfig("core_id exceeds CPU_SETSIZE"));
     }
 
-   // SAFETY: Zero-initialized `cpu_set_t` populated via POSIX/Linux macros and passed to `sched_setaffinity`.
-   unsafe {
-      let mut set: libc::cpu_set_t = core::mem::zeroed();
-      libc::CPU_ZERO(&mut set);
-      libc::CPU_SET(core_id, &mut set);
+    // SAFETY: Zero-initialized `cpu_set_t` populated via POSIX/Linux macros and passed to `sched_setaffinity`.
+    unsafe {
+        let mut set: libc::cpu_set_t = core::mem::zeroed();
+        libc::CPU_ZERO(&mut set);
+        libc::CPU_SET(core_id, &mut set);
 
-      let rc = libc::sched_setaffinity(0, size_of::<libc::cpu_set_t>(), &set);
-      if rc != 0 {
-          let err = std::io::Error::last_os_error().raw_os_error().unwrap_or(-1);
-          return Err(BypassError::AffinityFailed(err));
-      }
+        let rc = libc::sched_setaffinity(0, size_of::<libc::cpu_set_t>(), &set);
+        if rc != 0 {
+            let err = std::io::Error::last_os_error().raw_os_error().unwrap_or(-1);
+            return Err(BypassError::AffinityFailed(err));
+        }
 
-      let mut verify: libc::cpu_set_t = core::mem::zeroed();
-      libc::CPU_ZERO(&mut verify);
-      if libc::sched_getaffinity(0, size_of::<libc::cpu_set_t>(), &mut verify) != 0
-           || !libc::CPU_ISSET(core_id, &verify)
-      {
+        let mut verify: libc::cpu_set_t = core::mem::zeroed();
+        libc::CPU_ZERO(&mut verify);
+        if libc::sched_getaffinity(0, size_of::<libc::cpu_set_t>(), &mut verify) != 0
+            || !libc::CPU_ISSET(core_id, &verify)
+        {
             return Err(BypassError::AffinityFailed(-1));
         }
     }
@@ -242,7 +241,7 @@ pub fn pin_current_thread_to_core(core_id: usize) -> Result<(), BypassError> {
 
 #[cfg(not(target_os = "linux"))]
 pub fn pin_current_thread_to_core(_core_id: usize) -> Result<(), BypassError> {
-   Err(BypassError::UnsupportedPlatform)
+    Err(BypassError::UnsupportedPlatform)
 }
 
 /// Returns the logical CPU currently executing the calling thread on Linux.
@@ -261,28 +260,30 @@ pub fn current_cpu_id() -> Option<usize> {
 #[cfg(not(target_os = "linux"))]
 #[must_use]
 pub fn current_cpu_id() -> Option<usize> {
-   None
+    None
 }
 
 /// Parses a Linux sysfs CPU list (e.g. `"0-7,16-23\n"`) with zero heap allocations.
 #[must_use]
 pub fn cpulist_contains(cpulist: &str, core_id: usize) -> bool {
     for part in cpulist.trim().split(',') {
-       if part.is_empty() {
-           continue;
-       }
-       if let Some((start_s, end_s)) = part.split_once('-') {
-           if let (Ok(start), Ok(end)) = (start_s.trim().parse::<usize>(), end_s.trim().parse::<usize>())
-{
-               if core_id >= start && core_id <= end {
-                   return true;
-               }
-         }
-      } else if let Ok(single) = part.trim().parse::<usize>() {
-         if single == core_id {
-             return true;
-         }
-      }
+        if part.is_empty() {
+            continue;
+        }
+        if let Some((start_s, end_s)) = part.split_once('-') {
+            if let (Ok(start), Ok(end)) = (
+                start_s.trim().parse::<usize>(),
+                end_s.trim().parse::<usize>(),
+            ) {
+                if core_id >= start && core_id <= end {
+                    return true;
+                }
+            }
+        } else if let Ok(single) = part.trim().parse::<usize>() {
+            if single == core_id {
+                return true;
+            }
+        }
     }
     false
 }
@@ -293,16 +294,16 @@ pub fn cpulist_contains(cpulist: &str, core_id: usize) -> bool {
 #[must_use]
 pub fn core_numa_node(core_id: usize) -> Option<u32> {
     for node in 0u32..64 {
-       let path = format!("/sys/devices/system/node/node{node}/cpulist");
-       let Ok(content) = std::fs::read_to_string(&path) else {
-           if node == 0 {
-               return Some(0);
-           }
-           break;
-       };
-       if cpulist_contains(&content, core_id) {
-           return Some(node);
-       }
+        let path = format!("/sys/devices/system/node/node{node}/cpulist");
+        let Ok(content) = std::fs::read_to_string(&path) else {
+            if node == 0 {
+                return Some(0);
+            }
+            break;
+        };
+        if cpulist_contains(&content, core_id) {
+            return Some(node);
+        }
     }
     None
 }
@@ -310,7 +311,7 @@ pub fn core_numa_node(core_id: usize) -> Option<u32> {
 #[cfg(not(target_os = "linux"))]
 #[must_use]
 pub fn core_numa_node(_core_id: usize) -> Option<u32> {
-   None
+    None
 }
 
 /// Reads the NUMA node of a Linux network interface (e.g. `"eth0"`, `"enp1s0f0"`) or PCI BDF
@@ -319,7 +320,7 @@ pub fn core_numa_node(_core_id: usize) -> Option<u32> {
 #[must_use]
 pub fn nic_numa_node(iface_or_pci: &str) -> Option<u32> {
     let sysfs_path = if iface_or_pci.contains(':') {
-       format!("/sys/bus/pci/devices/{iface_or_pci}/numa_node")
+        format!("/sys/bus/pci/devices/{iface_or_pci}/numa_node")
     } else {
         format!("/sys/class/net/{iface_or_pci}/device/numa_node")
     };
@@ -336,12 +337,11 @@ pub fn nic_numa_node(iface_or_pci: &str) -> Option<u32> {
 #[cfg(not(target_os = "linux"))]
 #[must_use]
 pub fn nic_numa_node(_iface_or_pci: &str) -> Option<u32> {
-   None
+    None
 }
 
 /// Verifies that `core_id` resides on `expected_numa_node` to prevent cross-socket QPI/UPI stalls.
-pub fn verify_numa_locality(core_id: usize, expected_numa_node: u32) -> Result<(),
-BypassError> {
+pub fn verify_numa_locality(core_id: usize, expected_numa_node: u32) -> Result<(), BypassError> {
     let actual = core_numa_node(core_id).ok_or(BypassError::UnsupportedPlatform)?;
     if actual != expected_numa_node {
         return Err(BypassError::NumaMismatch {

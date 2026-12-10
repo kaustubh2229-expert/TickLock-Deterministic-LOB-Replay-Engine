@@ -1,9 +1,5 @@
 #![no_std]
-#![deny(
-    unsafe_op_in_unsafe_fn,
-    clippy::float_arithmetic,
-    clippy::float_cmp
-)]
+#![deny(unsafe_op_in_unsafe_fn, clippy::float_arithmetic, clippy::float_cmp)]
 
 pub mod fast;
 pub mod itch;
@@ -14,18 +10,14 @@ use core::mem::{align_of, size_of};
 use core_types::{OrderId, Price, Qty, Side, SymbolId, TimestampNs};
 
 pub use fast::{
-    FastDecoder, FastDictionary, FastEncoder, FastFieldKind,
-FastFieldOp, FastFieldSpec,
-    FastTemplate, FastTemplateRegistry, TEMPLATE_ADD_ORDER,
-TEMPLATE_CANCEL_ORDER, TEMPLATE_TRADE,
+    FastDecoder, FastDictionary, FastEncoder, FastFieldKind, FastFieldOp, FastFieldSpec,
+    FastTemplate, FastTemplateRegistry, TEMPLATE_ADD_ORDER, TEMPLATE_CANCEL_ORDER, TEMPLATE_TRADE,
 };
 pub use itch::{
-    decode_itch_message, encode_itch_event, itch_message_len,
-StockLocateTable, ITCH_MSG_LEN,
+    decode_itch_message, encode_itch_event, itch_message_len, StockLocateTable, ITCH_MSG_LEN,
 };
 pub use ouch::{
-    decode_ouch_message, encode_ouch_message, OuchCancelOrder,
-OuchCanceled, OuchEnterOrder,
+    decode_ouch_message, encode_ouch_message, OuchCancelOrder, OuchCanceled, OuchEnterOrder,
     OuchExecuted, OuchMessage, OuchReplaceOrder,
 };
 
@@ -48,13 +40,13 @@ pub enum ProtocolId {
 pub enum EventKind {
     #[default]
     Empty = 0,
-    SystemEvent = 1,      // ITCH 'S'
-    StockDirectory = 2,   // ITCH 'R'
-    AddOrder = 3,         // ITCH 'A'/'F', OUCH 'O', FAST Add
-    OrderExecuted = 4,    // ITCH 'E'/'C', OUCH 'E'
-    OrderCancel = 5,      // ITCH 'X'/'D', OUCH 'X'/'C', FAST Cancel
-    OrderReplace = 6,     // ITCH 'U', OUCH 'U'
-    Trade = 7,            // ITCH 'P'/'Q', FAST Trade
+    SystemEvent = 1,    // ITCH 'S'
+    StockDirectory = 2, // ITCH 'R'
+    AddOrder = 3,       // ITCH 'A'/'F', OUCH 'O', FAST Add
+    OrderExecuted = 4,  // ITCH 'E'/'C', OUCH 'E'
+    OrderCancel = 5,    // ITCH 'X'/'D', OUCH 'X'/'C', FAST Cancel
+    OrderReplace = 6,   // ITCH 'U', OUCH 'U'
+    Trade = 7,          // ITCH 'P'/'Q', FAST Trade
 }
 
 /// Deterministic zero-allocation codec errors.
@@ -186,11 +178,11 @@ pub union EventPayload {
 #[derive(Copy, Clone)]
 pub struct NormalizedEvent {
     pub timestamp: TimestampNs, // offset 0..8
-    pub symbol_id: SymbolId,     // offset 8..12
-    pub tracking_num: u16,       // offset 12..14
-    pub kind: EventKind,         // offset 14..15
-    pub protocol: ProtocolId,    // offset 15..16
-    pub payload: EventPayload,   // offset 16..64
+    pub symbol_id: SymbolId,    // offset 8..12
+    pub tracking_num: u16,      // offset 12..14
+    pub kind: EventKind,        // offset 14..15
+    pub protocol: ProtocolId,   // offset 15..16
+    pub payload: EventPayload,  // offset 16..64
 }
 
 impl Default for NormalizedEvent {
@@ -224,10 +216,10 @@ impl NormalizedEvent {
             kind: EventKind::SystemEvent,
             protocol,
             payload: EventPayload {
-                 system: SystemEventPayload {
-                     event_code,
-                     _pad: [0u8; 47],
-                 },
+                system: SystemEventPayload {
+                    event_code,
+                    _pad: [0u8; 47],
+                },
             },
         }
     }
@@ -286,7 +278,7 @@ impl NormalizedEvent {
             kind: EventKind::OrderExecuted,
             protocol,
             payload: EventPayload { executed },
-         }
+        }
     }
 
     #[inline]
@@ -353,20 +345,17 @@ impl NormalizedEvent {
     pub const fn as_system(&self) -> Option<&SystemEventPayload> {
         match self.kind {
             // SAFETY: `self.kind == EventKind::SystemEvent` guarantees `payload.system` is active.
-            EventKind::SystemEvent => Some(unsafe {
-&self.payload.system }),
+            EventKind::SystemEvent => Some(unsafe { &self.payload.system }),
             _ => None,
         }
     }
 
     #[inline]
     #[must_use]
-    pub const fn as_directory(&self) -> Option<&StockDirectoryPayload>
-{
+    pub const fn as_directory(&self) -> Option<&StockDirectoryPayload> {
         match self.kind {
             // SAFETY: `self.kind == EventKind::StockDirectory` guarantees `payload.directory` is active.
-            EventKind::StockDirectory => Some(unsafe {
-&self.payload.directory }),
+            EventKind::StockDirectory => Some(unsafe { &self.payload.directory }),
             _ => None,
         }
     }
@@ -386,8 +375,7 @@ impl NormalizedEvent {
     pub const fn as_executed(&self) -> Option<&OrderExecutedPayload> {
         match self.kind {
             // SAFETY: `self.kind == EventKind::OrderExecuted` guarantees `payload.executed` is active.
-            EventKind::OrderExecuted => Some(unsafe {
-&self.payload.executed }),
+            EventKind::OrderExecuted => Some(unsafe { &self.payload.executed }),
             _ => None,
         }
     }
@@ -397,8 +385,7 @@ impl NormalizedEvent {
     pub const fn as_cancel(&self) -> Option<&OrderCancelPayload> {
         match self.kind {
             // SAFETY: `self.kind == EventKind::OrderCancel` guarantees `payload.cancel` is active.
-            EventKind::OrderCancel => Some(unsafe {
-&self.payload.cancel }),
+            EventKind::OrderCancel => Some(unsafe { &self.payload.cancel }),
             _ => None,
         }
     }
@@ -408,8 +395,7 @@ impl NormalizedEvent {
     pub const fn as_replace(&self) -> Option<&OrderReplacePayload> {
         match self.kind {
             // SAFETY: `self.kind == EventKind::OrderReplace` guarantees `payload.replace` is active.
-            EventKind::OrderReplace => Some(unsafe {
-&self.payload.replace }),
+            EventKind::OrderReplace => Some(unsafe { &self.payload.replace }),
             _ => None,
         }
     }
@@ -438,22 +424,14 @@ impl PartialEq for NormalizedEvent {
         // SAFETY: Every constructor initializes the active variant cleanly; variants are matched by `self.kind`.
         unsafe {
             match self.kind {
-                EventKind::Empty => self.payload.raw ==
-other.payload.raw,
-                EventKind::SystemEvent => self.payload.system ==
-other.payload.system,
-                EventKind::StockDirectory => self.payload.directory ==
-other.payload.directory,
-                EventKind::AddOrder => self.payload.add ==
-other.payload.add,
-                EventKind::OrderExecuted => self.payload.executed ==
-other.payload.executed,
-                EventKind::OrderCancel => self.payload.cancel ==
-other.payload.cancel,
-                EventKind::OrderReplace => self.payload.replace ==
-other.payload.replace,
-                EventKind::Trade => self.payload.trade ==
-other.payload.trade,
+                EventKind::Empty => self.payload.raw == other.payload.raw,
+                EventKind::SystemEvent => self.payload.system == other.payload.system,
+                EventKind::StockDirectory => self.payload.directory == other.payload.directory,
+                EventKind::AddOrder => self.payload.add == other.payload.add,
+                EventKind::OrderExecuted => self.payload.executed == other.payload.executed,
+                EventKind::OrderCancel => self.payload.cancel == other.payload.cancel,
+                EventKind::OrderReplace => self.payload.replace == other.payload.replace,
+                EventKind::Trade => self.payload.trade == other.payload.trade,
             }
         }
     }
@@ -470,26 +448,19 @@ impl fmt::Debug for NormalizedEvent {
             .field("symbol_id", &self.symbol_id)
             .field("tracking_num", &self.tracking_num);
         // SAFETY: Variant matches `self.kind`.
-         unsafe {
-             match self.kind {
-                 EventKind::Empty => ds.field("payload", &"Empty"),
-                 EventKind::SystemEvent => ds.field("payload",
-&self.payload.system),
-                 EventKind::StockDirectory => ds.field("payload",
-&self.payload.directory),
-                 EventKind::AddOrder => ds.field("payload",
-&self.payload.add),
-                 EventKind::OrderExecuted => ds.field("payload",
-&self.payload.executed),
-                 EventKind::OrderCancel => ds.field("payload",
-&self.payload.cancel),
-                 EventKind::OrderReplace => ds.field("payload",
-&self.payload.replace),
-                 EventKind::Trade => ds.field("payload",
-&self.payload.trade),
-             };
-         }
-         ds.finish()
+        unsafe {
+            match self.kind {
+                EventKind::Empty => ds.field("payload", &"Empty"),
+                EventKind::SystemEvent => ds.field("payload", &self.payload.system),
+                EventKind::StockDirectory => ds.field("payload", &self.payload.directory),
+                EventKind::AddOrder => ds.field("payload", &self.payload.add),
+                EventKind::OrderExecuted => ds.field("payload", &self.payload.executed),
+                EventKind::OrderCancel => ds.field("payload", &self.payload.cancel),
+                EventKind::OrderReplace => ds.field("payload", &self.payload.replace),
+                EventKind::Trade => ds.field("payload", &self.payload.trade),
+            };
+        }
+        ds.finish()
     }
 }
 
@@ -506,57 +477,49 @@ pub(crate) const SIDE_LUT: [u8; 256] = {
 #[inline(always)]
 pub(crate) fn decode_side_lut(byte: u8) -> Result<Side, CodecError> {
     match SIDE_LUT[byte as usize] {
-         0 => Ok(Side::Bid),
-         1 => Ok(Side::Ask),
-         _ => Err(CodecError::InvalidSide(byte)),
+        0 => Ok(Side::Bid),
+        1 => Ok(Side::Ask),
+        _ => Err(CodecError::InvalidSide(byte)),
     }
 }
 
 // --- Unchecked big-endian readers called ONLY after single upfront message bounds validation ---
 
 #[inline(always)]
-pub(crate) unsafe fn read_be_u16_unchecked(base: *const u8, offset:
-usize) -> u16 {
+pub(crate) unsafe fn read_be_u16_unchecked(base: *const u8, offset: usize) -> u16 {
     // SAFETY: Caller verified `offset + 2 <= message_len`.
-    u16::from_be(unsafe {
-core::ptr::read_unaligned(base.add(offset).cast::<u16>()) })
+    u16::from_be(unsafe { core::ptr::read_unaligned(base.add(offset).cast::<u16>()) })
 }
 
 #[inline(always)]
-pub(crate) unsafe fn read_be_u32_unchecked(base: *const u8, offset:
-usize) -> u32 {
+pub(crate) unsafe fn read_be_u32_unchecked(base: *const u8, offset: usize) -> u32 {
     // SAFETY: Caller verified `offset + 4 <= message_len`.
-    u32::from_be(unsafe {
-core::ptr::read_unaligned(base.add(offset).cast::<u32>()) })
+    u32::from_be(unsafe { core::ptr::read_unaligned(base.add(offset).cast::<u32>()) })
 }
 
 #[inline(always)]
-pub(crate) unsafe fn read_be_u48_unchecked(base: *const u8, offset:
-usize) -> u64 {
+pub(crate) unsafe fn read_be_u48_unchecked(base: *const u8, offset: usize) -> u64 {
     // SAFETY: Caller verified `offset + 6 <= message_len`.
-    let hi = u32::from_be(unsafe {
-core::ptr::read_unaligned(base.add(offset).cast::<u32>()) }) as u64;
-    let lo =
-        u16::from_be(unsafe {
-core::ptr::read_unaligned(base.add(offset + 4).cast::<u16>()) }) as
-u64;
+    let hi =
+        u32::from_be(unsafe { core::ptr::read_unaligned(base.add(offset).cast::<u32>()) }) as u64;
+    let lo = u16::from_be(unsafe { core::ptr::read_unaligned(base.add(offset + 4).cast::<u16>()) })
+        as u64;
     (hi << 16) | lo
 }
 
 #[inline(always)]
-pub(crate) unsafe fn read_be_u64_unchecked(base: *const u8, offset:
-usize) -> u64 {
+pub(crate) unsafe fn read_be_u64_unchecked(base: *const u8, offset: usize) -> u64 {
     // SAFETY: Caller verified `offset + 8 <= message_len`.
-    u64::from_be(unsafe {
-core::ptr::read_unaligned(base.add(offset).cast::<u64>()) })
+    u64::from_be(unsafe { core::ptr::read_unaligned(base.add(offset).cast::<u64>()) })
 }
 
 #[inline(always)]
-pub(crate) unsafe fn read_array_unchecked<const N: usize>(base: *const
-u8, offset: usize) -> [u8; N] {
+pub(crate) unsafe fn read_array_unchecked<const N: usize>(
+    base: *const u8,
+    offset: usize,
+) -> [u8; N] {
     // SAFETY: Caller verified `offset + N <= message_len`.
-    unsafe { core::ptr::read_unaligned(base.add(offset).cast::<[u8;
-N]>()) }
+    unsafe { core::ptr::read_unaligned(base.add(offset).cast::<[u8; N]>()) }
 }
 
 // Compile-time ABI & cache-line invariants.
@@ -564,12 +527,12 @@ const _: () = {
     assert!(size_of::<SystemEventPayload>() == 48);
     assert!(size_of::<StockDirectoryPayload>() == 48);
     assert!(size_of::<AddOrderPayload>() == 48);
-      assert!(size_of::<OrderExecutedPayload>() == 48);
-      assert!(size_of::<OrderCancelPayload>() == 48);
-      assert!(size_of::<OrderReplacePayload>() == 48);
-      assert!(size_of::<TradePayload>() == 48);
-      assert!(size_of::<EventPayload>() == 48);
-      assert!(align_of::<EventPayload>() == 8);
-      assert!(size_of::<NormalizedEvent>() == 64);
-      assert!(align_of::<NormalizedEvent>() == 64);
+    assert!(size_of::<OrderExecutedPayload>() == 48);
+    assert!(size_of::<OrderCancelPayload>() == 48);
+    assert!(size_of::<OrderReplacePayload>() == 48);
+    assert!(size_of::<TradePayload>() == 48);
+    assert!(size_of::<EventPayload>() == 48);
+    assert!(align_of::<EventPayload>() == 8);
+    assert!(size_of::<NormalizedEvent>() == 64);
+    assert!(align_of::<NormalizedEvent>() == 64);
 };

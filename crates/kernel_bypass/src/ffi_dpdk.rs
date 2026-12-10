@@ -24,32 +24,32 @@ pub const RING_F_SC_DEQ: c_uint = 0x0002;
 pub const RTE_MBUF_DEFAULT_BUF_SIZE: u16 = 2176;
 
 extern "C" {
-  pub fn kb_rte_eal_init(argc: c_int, argv: *mut *mut c_char) -> c_int;
-  pub fn kb_rte_eal_cleanup() -> c_int;
+    pub fn kb_rte_eal_init(argc: c_int, argv: *mut *mut c_char) -> c_int;
+    pub fn kb_rte_eal_cleanup() -> c_int;
 
     pub fn kb_rte_pktmbuf_pool_create(
-       name: *const c_char,
-       n: c_uint,
-       cache_size: c_uint,
-       priv_size: u16,
-       data_room_size: u16,
-       socket_id: c_int,
+        name: *const c_char,
+        n: c_uint,
+        cache_size: c_uint,
+        priv_size: u16,
+        data_room_size: u16,
+        socket_id: c_int,
     ) -> *mut rte_mempool;
     pub fn kb_rte_mempool_free(mp: *mut rte_mempool);
 
     pub fn kb_rte_eth_dev_socket_id(port_id: u16) -> c_int;
     pub fn kb_rte_eth_dev_configure_rx(
-       port_id: u16,
-       nb_rx_q: u16,
-       nb_tx_q: u16,
-       enable_rss: u8,
+        port_id: u16,
+        nb_rx_q: u16,
+        nb_tx_q: u16,
+        enable_rss: u8,
     ) -> c_int;
     pub fn kb_rte_eth_rx_queue_setup(
-       port_id: u16,
-       rx_queue_id: u16,
-       nb_rx_desc: u16,
-       socket_id: c_uint,
-       mp: *mut rte_mempool,
+        port_id: u16,
+        rx_queue_id: u16,
+        nb_rx_desc: u16,
+        socket_id: c_uint,
+        mp: *mut rte_mempool,
     ) -> c_int;
     pub fn kb_rte_eth_dev_start(port_id: u16) -> c_int;
     pub fn kb_rte_eth_dev_stop(port_id: u16) -> c_int;

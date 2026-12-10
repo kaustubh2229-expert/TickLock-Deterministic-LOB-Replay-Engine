@@ -1,9 +1,9 @@
 #![no_std]
 #![forbid(unsafe_code)]
 #![deny(
-     clippy::float_arithmetic,
-     clippy::float_cmp,
-     clippy::cast_possible_truncation
+    clippy::float_arithmetic,
+    clippy::float_cmp,
+    clippy::cast_possible_truncation
 )]
 
 use core::convert::TryFrom;
@@ -17,20 +17,17 @@ pub const SCALE_DECIMALS: u32 = 8;
 
 /// Monotonic order identifier.
 #[repr(transparent)]
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord,
-Hash)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct OrderId(pub u64);
 
 /// Compact instrument/symbol identifier.
 #[repr(transparent)]
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord,
-Hash)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SymbolId(pub u32);
 
 /// Feed or matching-engine sequence number.
 #[repr(transparent)]
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord,
-Hash)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SequenceNum(pub u64);
 
 impl SequenceNum {
@@ -46,8 +43,7 @@ impl SequenceNum {
 
 /// Nanosecond timestamp sourced strictly from packet/feed metadata.
 #[repr(transparent)]
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord,
-Hash)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TimestampNs(pub u64);
 
 impl TimestampNs {
@@ -106,20 +102,20 @@ impl Side {
     #[must_use]
     pub const fn opposite(self) -> Self {
         match self {
-             Self::Bid => Self::Ask,
-             Self::Ask => Self::Bid,
+            Self::Bid => Self::Ask,
+            Self::Ask => Self::Bid,
         }
     }
 
-   #[inline]
-   #[must_use]
-   pub const fn from_u8(raw: u8) -> Option<Self> {
-       match raw {
-           0 => Some(Self::Bid),
-           1 => Some(Self::Ask),
-           _ => None,
-       }
-   }
+    #[inline]
+    #[must_use]
+    pub const fn from_u8(raw: u8) -> Option<Self> {
+        match raw {
+            0 => Some(Self::Bid),
+            1 => Some(Self::Ask),
+            _ => None,
+        }
+    }
 }
 
 /// Inbound order action discriminant for FFI events.
@@ -157,7 +153,7 @@ const fn pack_fixed(whole: i64, frac_1e8: i64) -> Option<i64> {
         Some(v) => v,
         None => return None,
     };
-   scaled_whole.checked_add(frac_1e8)
+    scaled_whole.checked_add(frac_1e8)
 }
 
 /// Checked downcast from `i128` to `i64`.
@@ -183,26 +179,22 @@ const fn sat_i128_to_i64(val: i128) -> i64 {
 
 /// Signed fixed-point price (`raw * 10^-8`). Signed representation supports spreads and basis prices.
 #[repr(transparent)]
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord,
-Hash)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Price(i64);
 
 /// Signed fixed-point quantity (`raw * 10^-8`).
 #[repr(transparent)]
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord,
-Hash)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Qty(i64);
 
 /// Signed fixed-point notional value (`raw * 10^-8`).
 #[repr(transparent)]
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord,
-Hash)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Notional(i64);
 
 /// Signed fixed-point profit and loss (`raw * 10^-8`).
 #[repr(transparent)]
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord,
-Hash)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Pnl(i64);
 
 macro_rules! impl_fixed_point_core {
@@ -235,8 +227,7 @@ macro_rules! impl_fixed_point_core {
 
             #[inline]
             #[must_use]
-            pub const fn from_parts(whole: i64, frac_1e8: i64) ->
-Option<Self> {
+            pub const fn from_parts(whole: i64, frac_1e8: i64) -> Option<Self> {
                 match pack_fixed(whole, frac_1e8) {
                     Some(v) => Some(Self(v)),
                     None => None,
@@ -245,46 +236,44 @@ Option<Self> {
 
             #[inline]
             #[must_use]
-            pub const fn checked_add(self, rhs: Self) -> Option<Self>
-{
+            pub const fn checked_add(self, rhs: Self) -> Option<Self> {
                 match self.0.checked_add(rhs.0) {
                     Some(v) => Some(Self(v)),
                     None => None,
                 }
             }
 
-                #[inline]
-                #[must_use]
-                pub const fn saturating_add(self, rhs: Self) -> Self {
-                    Self(self.0.saturating_add(rhs.0))
-                }
+            #[inline]
+            #[must_use]
+            pub const fn saturating_add(self, rhs: Self) -> Self {
+                Self(self.0.saturating_add(rhs.0))
+            }
 
-                #[inline]
-                #[must_use]
-                pub const fn checked_sub(self, rhs: Self) -> Option<Self>
-{
-                     match self.0.checked_sub(rhs.0) {
-                         Some(v) => Some(Self(v)),
-                         None => None,
-                     }
+            #[inline]
+            #[must_use]
+            pub const fn checked_sub(self, rhs: Self) -> Option<Self> {
+                match self.0.checked_sub(rhs.0) {
+                    Some(v) => Some(Self(v)),
+                    None => None,
                 }
+            }
 
-                #[inline]
-                #[must_use]
-                pub const fn saturating_sub(self, rhs: Self) -> Self {
-                    Self(self.0.saturating_sub(rhs.0))
-                }
+            #[inline]
+            #[must_use]
+            pub const fn saturating_sub(self, rhs: Self) -> Self {
+                Self(self.0.saturating_sub(rhs.0))
+            }
 
-                #[inline]
-                #[must_use]
-                pub const fn checked_neg(self) -> Option<Self> {
-                    match self.0.checked_neg() {
-                        Some(v) => Some(Self(v)),
-                        None => None,
-                    }
+            #[inline]
+            #[must_use]
+            pub const fn checked_neg(self) -> Option<Self> {
+                match self.0.checked_neg() {
+                    Some(v) => Some(Self(v)),
+                    None => None,
                 }
-           }
-     };
+            }
+        }
+    };
 }
 
 impl_fixed_point_core!(Price);
@@ -321,8 +310,7 @@ impl Price {
     /// - `Side::Ask` (short): `(entry - exit) * qty / 10^8`
     #[inline]
     #[must_use]
-    pub const fn pnl_i128(entry: Self, exit: Self, qty: Qty, side:
-Side) -> Option<i128> {
+    pub const fn pnl_i128(entry: Self, exit: Self, qty: Qty, side: Side) -> Option<i128> {
         let delta = match side {
             Side::Bid => (exit.0 as i128) - (entry.0 as i128),
             Side::Ask => (entry.0 as i128) - (exit.0 as i128),
@@ -336,8 +324,7 @@ Side) -> Option<i128> {
     /// Checked PnL calculation returning `None` on `i64` overflow.
     #[inline]
     #[must_use]
-    pub fn checked_pnl(entry: Self, exit: Self, qty: Qty, side: Side)
--> Option<Pnl> {
+    pub fn checked_pnl(entry: Self, exit: Self, qty: Qty, side: Side) -> Option<Pnl> {
         let wide = Self::pnl_i128(entry, exit, qty, side)?;
         try_i128_to_i64(wide).map(Pnl)
     }
@@ -345,23 +332,22 @@ Side) -> Option<i128> {
     /// Saturating PnL calculation clamped to `[Pnl::MIN, Pnl::MAX]`.
     #[inline]
     #[must_use]
-    pub const fn saturating_pnl(entry: Self, exit: Self, qty: Qty,
-side: Side) -> Pnl {
+    pub const fn saturating_pnl(entry: Self, exit: Self, qty: Qty, side: Side) -> Pnl {
         match Self::pnl_i128(entry, exit, qty, side) {
-             Some(wide) => Pnl(sat_i128_to_i64(wide)),
-             None => {
-                 // Only reachable if |delta| * |qty| exceeded i128::MAX; determine sign defensively.
-                 let delta_pos = match side {
-                     Side::Bid => exit.0 >= entry.0,
-                     Side::Ask => entry.0 >= exit.0,
-                 };
-                 let qty_pos = qty.0 >= 0;
-                 if delta_pos == qty_pos {
-                     Pnl::MAX
-                 } else {
-                     Pnl::MIN
-                 }
-             }
+            Some(wide) => Pnl(sat_i128_to_i64(wide)),
+            None => {
+                // Only reachable if |delta| * |qty| exceeded i128::MAX; determine sign defensively.
+                let delta_pos = match side {
+                    Side::Bid => exit.0 >= entry.0,
+                    Side::Ask => entry.0 >= exit.0,
+                };
+                let qty_pos = qty.0 >= 0;
+                if delta_pos == qty_pos {
+                    Pnl::MAX
+                } else {
+                    Pnl::MIN
+                }
+            }
         }
     }
 }
@@ -433,8 +419,7 @@ impl DeterministicClock {
     /// Advances the clock strictly monotonically to `packet_ts`.
     /// Returns the elapsed nanoseconds since the previous packet (0 on the first packet or identical timestamps).
     #[inline]
-    pub fn advance(&mut self, packet_ts: TimestampNs) -> Result<u64,
-ClockError> {
+    pub fn advance(&mut self, packet_ts: TimestampNs) -> Result<u64, ClockError> {
         if self.initialized == 0 {
             self.start_ns = packet_ts;
             self.current_ns = packet_ts;
@@ -445,8 +430,8 @@ ClockError> {
 
         if packet_ts.0 < self.current_ns.0 {
             return Err(ClockError::NonMonotonic {
-                 current: self.current_ns,
-                 received: packet_ts,
+                current: self.current_ns,
+                received: packet_ts,
             });
         }
 
@@ -481,7 +466,7 @@ ClockError> {
     /// Resets clock state for deterministic multi-run replay sweeps.
     #[inline]
     pub fn reset(&mut self) {
-       *self = Self::new();
+        *self = Self::new();
     }
 }
 
@@ -490,16 +475,16 @@ ClockError> {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct MarketEvent {
     pub exchange_ts: TimestampNs, // offset 0..8
-    pub recv_ts: TimestampNs,      // offset 8..16
-    pub seq_num: SequenceNum,      // offset 16..24
-    pub order_id: OrderId,         // offset 24..32
-    pub price: Price,              // offset 32..40
-    pub qty: Qty,                  // offset 40..48
-    pub symbol_id: SymbolId,       // offset 48..52
-    pub side: Side,                // offset 52..53
-    pub action: OrderAction,       // offset 53..54
-    pub flags: u16,                // offset 54..56
-    pub _pad: [u8; 8],             // offset 56..64
+    pub recv_ts: TimestampNs,     // offset 8..16
+    pub seq_num: SequenceNum,     // offset 16..24
+    pub order_id: OrderId,        // offset 24..32
+    pub price: Price,             // offset 32..40
+    pub qty: Qty,                 // offset 40..48
+    pub symbol_id: SymbolId,      // offset 48..52
+    pub side: Side,               // offset 52..53
+    pub action: OrderAction,      // offset 53..54
+    pub flags: u16,               // offset 54..56
+    pub _pad: [u8; 8],            // offset 56..64
 }
 
 impl MarketEvent {
@@ -528,17 +513,17 @@ impl MarketEvent {
             symbol_id,
             side,
             action,
-             flags,
-             _pad: [0u8; 8],
+            flags,
+            _pad: [0u8; 8],
         }
-   }
+    }
 }
 
 /// Cache-line-aligned outbound execution report crossing thread and FFI boundaries.
 #[repr(C, align(64))]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct ExecReport {
-    pub event_ts: TimestampNs, // offset 0..8
+    pub event_ts: TimestampNs,  // offset 0..8
     pub engine_ts: TimestampNs, // offset 8..16
     pub seq_num: SequenceNum,   // offset 16..24
     pub order_id: OrderId,      // offset 24..32
@@ -561,7 +546,7 @@ pub struct L1Quote {
     pub bid_qty: Qty,         // offset 24..32
     pub ask_price: Price,     // offset 32..40
     pub ask_qty: Qty,         // offset 40..48
-    pub symbol_id: SymbolId, // offset 48..52
+    pub symbol_id: SymbolId,  // offset 48..52
     pub _pad: [u8; 12],       // offset 52..64
 }
 
@@ -636,17 +621,14 @@ mod tests {
         let two = Qty::from_whole(2).unwrap();
 
         assert_eq!(Price::MAX.checked_notional(two), None);
-        assert_eq!(Price::MAX.saturating_notional(two),
-Notional::MAX);
+        assert_eq!(Price::MAX.saturating_notional(two), Notional::MAX);
 
         assert_eq!(Price::MIN.checked_notional(two), None);
-        assert_eq!(Price::MIN.saturating_notional(two),
-Notional::MIN);
+        assert_eq!(Price::MIN.saturating_notional(two), Notional::MIN);
 
         // Extreme negative * extreme negative -> positive saturation
         assert_eq!(Price::MIN.checked_notional(Qty::MIN), None);
-        assert_eq!(Price::MIN.saturating_notional(Qty::MIN),
-Notional::MAX);
+        assert_eq!(Price::MIN.saturating_notional(Qty::MIN), Notional::MAX);
     }
 
     #[test]
@@ -656,31 +638,26 @@ Notional::MAX);
         let qty = Qty::from_whole(4).unwrap();
 
         // Long profit: +2.25 * 4 = +9.00
-        let long_pnl = Price::checked_pnl(entry, exit, qty,
-Side::Bid).unwrap();
+        let long_pnl = Price::checked_pnl(entry, exit, qty, Side::Bid).unwrap();
         assert_eq!(long_pnl, Pnl::from_whole(9).unwrap());
 
         // Short loss: -2.25 * 4 = -9.00
-        let short_pnl = Price::checked_pnl(entry, exit, qty,
-Side::Ask).unwrap();
+        let short_pnl = Price::checked_pnl(entry, exit, qty, Side::Ask).unwrap();
         assert_eq!(short_pnl, Pnl::from_whole(-9).unwrap());
 
         // Widened subtraction avoids i64 overflow on (MAX - MIN), then saturates on downcast.
         let one = Qty::from_whole(1).unwrap();
         assert_eq!(
-             Price::checked_pnl(Price::MIN, Price::MAX, one,
-Side::Bid),
-             None
+            Price::checked_pnl(Price::MIN, Price::MAX, one, Side::Bid),
+            None
         );
         assert_eq!(
-             Price::saturating_pnl(Price::MIN, Price::MAX, one,
-Side::Bid),
-             Pnl::MAX
+            Price::saturating_pnl(Price::MIN, Price::MAX, one, Side::Bid),
+            Pnl::MAX
         );
         assert_eq!(
-             Price::saturating_pnl(Price::MIN, Price::MAX, one,
-Side::Ask),
-             Pnl::MIN
+            Price::saturating_pnl(Price::MIN, Price::MAX, one, Side::Ask),
+            Pnl::MIN
         );
     }
 
@@ -705,24 +682,24 @@ Side::Ask),
 
         // Backward packet rejected without mutating clock state.
         assert_eq!(
-             clock.advance(TimestampNs(1_200)),
-             Err(ClockError::NonMonotonic {
-                 current: TimestampNs(1_350),
-                 received: TimestampNs(1_200),
-             })
+            clock.advance(TimestampNs(1_200)),
+            Err(ClockError::NonMonotonic {
+                current: TimestampNs(1_350),
+                received: TimestampNs(1_200),
+            })
         );
         assert_eq!(clock.now(), TimestampNs(1_350));
-         assert_eq!(clock.tick_count(), 3);
+        assert_eq!(clock.tick_count(), 3);
 
-         // Clamped advance absorbs skew without regressing time.
-         assert_eq!(clock.advance_clamped(TimestampNs(1_100)), 0);
-         assert_eq!(clock.now(), TimestampNs(1_350));
-         assert_eq!(clock.advance_clamped(TimestampNs(1_500)), 150);
-         assert_eq!(clock.now(), TimestampNs(1_500));
+        // Clamped advance absorbs skew without regressing time.
+        assert_eq!(clock.advance_clamped(TimestampNs(1_100)), 0);
+        assert_eq!(clock.now(), TimestampNs(1_350));
+        assert_eq!(clock.advance_clamped(TimestampNs(1_500)), 150);
+        assert_eq!(clock.now(), TimestampNs(1_500));
 
-         clock.reset();
-         assert_eq!(clock.now(), TimestampNs(0));
-         assert_eq!(clock.tick_count(), 0);
+        clock.reset();
+        assert_eq!(clock.now(), TimestampNs(0));
+        assert_eq!(clock.tick_count(), 0);
     }
 
     #[test]
@@ -736,42 +713,42 @@ Side::Ask),
         assert_eq!(size_of::<DeterministicClock>(), 64);
         assert_eq!(align_of::<DeterministicClock>(), 64);
 
-         assert_eq!(Side::Bid as u8, 0);
-         assert_eq!(Side::Ask as u8, 1);
-         assert_eq!(Side::from_u8(0), Some(Side::Bid));
-         assert_eq!(Side::from_u8(1), Some(Side::Ask));
-         assert_eq!(Side::from_u8(2), None);
+        assert_eq!(Side::Bid as u8, 0);
+        assert_eq!(Side::Ask as u8, 1);
+        assert_eq!(Side::from_u8(0), Some(Side::Bid));
+        assert_eq!(Side::from_u8(1), Some(Side::Ask));
+        assert_eq!(Side::from_u8(2), None);
 
-         let batch = [
-             MarketEvent::new(
-                 TimestampNs(1),
-                 TimestampNs(2),
-                 SequenceNum(1),
-                 OrderId(10),
-                 Price::from_whole(100).unwrap(),
-                 Qty::from_whole(5).unwrap(),
-                 SymbolId(1),
-                 Side::Bid,
-                 OrderAction::New,
-                 0,
-             ),
-             MarketEvent::new(
-                 TimestampNs(3),
-                 TimestampNs(4),
-                 SequenceNum(2),
-                 OrderId(11),
-                      Price::from_whole(101).unwrap(),
-                      Qty::from_whole(5).unwrap(),
-                      SymbolId(1),
-                      Side::Ask,
-                      OrderAction::New,
-                      0,
-                ),
-          ];
+        let batch = [
+            MarketEvent::new(
+                TimestampNs(1),
+                TimestampNs(2),
+                SequenceNum(1),
+                OrderId(10),
+                Price::from_whole(100).unwrap(),
+                Qty::from_whole(5).unwrap(),
+                SymbolId(1),
+                Side::Bid,
+                OrderAction::New,
+                0,
+            ),
+            MarketEvent::new(
+                TimestampNs(3),
+                TimestampNs(4),
+                SequenceNum(2),
+                OrderId(11),
+                Price::from_whole(101).unwrap(),
+                Qty::from_whole(5).unwrap(),
+                SymbolId(1),
+                Side::Ask,
+                OrderAction::New,
+                0,
+            ),
+        ];
 
-          let p0 = (&batch[0] as *const MarketEvent) as usize;
-          let p1 = (&batch[1] as *const MarketEvent) as usize;
-          assert_eq!(p0 % 64, 0);
-          assert_eq!(p1 - p0, 64);
-     }
+        let p0 = (&batch[0] as *const MarketEvent) as usize;
+        let p1 = (&batch[1] as *const MarketEvent) as usize;
+        assert_eq!(p0 % 64, 0);
+        assert_eq!(p1 - p0, 64);
+    }
 }

@@ -14,61 +14,55 @@ pub const IP_PROTO_UDP: u8 = 17;
 #[inline(always)]
 #[must_use]
 pub const fn swap_u16_branchless(val: u16, do_swap: bool) -> u16 {
-     let mask = (do_swap as u16).wrapping_neg();
-     (val & !mask) | (val.swap_bytes() & mask)
+    let mask = (do_swap as u16).wrapping_neg();
+    (val & !mask) | (val.swap_bytes() & mask)
 }
 
 #[inline(always)]
 #[must_use]
 pub const fn swap_u32_branchless(val: u32, do_swap: bool) -> u32 {
-     let mask = (do_swap as u32).wrapping_neg();
-     (val & !mask) | (val.swap_bytes() & mask)
+    let mask = (do_swap as u32).wrapping_neg();
+    (val & !mask) | (val.swap_bytes() & mask)
 }
 
 #[inline(always)]
 #[must_use]
 pub const fn swap_u64_branchless(val: u64, do_swap: bool) -> u64 {
-     let mask = (do_swap as u64).wrapping_neg();
-     (val & !mask) | (val.swap_bytes() & mask)
+    let mask = (do_swap as u64).wrapping_neg();
+    (val & !mask) | (val.swap_bytes() & mask)
 }
 
 /// Bounds-checked unaligned read of a native-order `u16` with branchless file-endian swap.
 #[inline(always)]
 #[must_use]
-pub fn read_file_u16(buf: &[u8], offset: usize, need_swap: bool) ->
-Option<u16> {
+pub fn read_file_u16(buf: &[u8], offset: usize, need_swap: bool) -> Option<u16> {
     if offset.checked_add(2)? > buf.len() {
         return None;
     }
     // SAFETY: Bounds check guarantees `offset..offset + 2` lies inside `buf`.
-    let native = unsafe {
-ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u16>()) };
+    let native = unsafe { ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u16>()) };
     Some(swap_u16_branchless(native, need_swap))
 }
 
 #[inline(always)]
 #[must_use]
-pub fn read_file_u32(buf: &[u8], offset: usize, need_swap: bool) ->
-Option<u32> {
+pub fn read_file_u32(buf: &[u8], offset: usize, need_swap: bool) -> Option<u32> {
     if offset.checked_add(4)? > buf.len() {
         return None;
     }
     // SAFETY: Bounds check guarantees `offset..offset + 4` lies inside `buf`.
-    let native = unsafe {
-ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u32>()) };
+    let native = unsafe { ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u32>()) };
     Some(swap_u32_branchless(native, need_swap))
 }
 
 #[inline(always)]
 #[must_use]
-pub fn read_file_u64(buf: &[u8], offset: usize, need_swap: bool) ->
-Option<u64> {
+pub fn read_file_u64(buf: &[u8], offset: usize, need_swap: bool) -> Option<u64> {
     if offset.checked_add(8)? > buf.len() {
         return None;
     }
     // SAFETY: Bounds check guarantees `offset..offset + 8` lies inside `buf`.
-    let native = unsafe {
-ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u64>()) };
+    let native = unsafe { ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u64>()) };
     Some(swap_u64_branchless(native, need_swap))
 }
 
@@ -80,8 +74,7 @@ pub fn read_be_u16(buf: &[u8], offset: usize) -> Option<u16> {
         return None;
     }
     // SAFETY: Bounds check guarantees `offset..offset + 2` lies inside `buf`.
-    let raw = unsafe {
-ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u16>()) };
+    let raw = unsafe { ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u16>()) };
     Some(u16::from_be(raw))
 }
 
@@ -89,11 +82,10 @@ ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u16>()) };
 #[must_use]
 pub fn read_be_u32(buf: &[u8], offset: usize) -> Option<u32> {
     if offset.checked_add(4)? > buf.len() {
-         return None;
+        return None;
     }
     // SAFETY: Bounds check guarantees `offset..offset + 4` lies inside `buf`.
-    let raw = unsafe {
-ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u32>()) };
+    let raw = unsafe { ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u32>()) };
     Some(u32::from_be(raw))
 }
 
@@ -101,11 +93,10 @@ ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u32>()) };
 #[must_use]
 pub fn read_be_u64(buf: &[u8], offset: usize) -> Option<u64> {
     if offset.checked_add(8)? > buf.len() {
-         return None;
+        return None;
     }
     // SAFETY: Bounds check guarantees `offset..offset + 8` lies inside `buf`.
-    let raw = unsafe {
-ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u64>()) };
+    let raw = unsafe { ptr::read_unaligned(buf.as_ptr().add(offset).cast::<u64>()) };
     Some(u64::from_be(raw))
 }
 
@@ -127,8 +118,7 @@ pub struct ParsedUdpFrame<'a> {
 /// Returns `None` for non-IPv4, fragmented IPv4, non-UDP, or truncated frames.
 #[inline]
 #[must_use]
-pub fn parse_eth_ipv4_udp(frame: &[u8]) -> Option<ParsedUdpFrame<'_>>
-{
+pub fn parse_eth_ipv4_udp(frame: &[u8]) -> Option<ParsedUdpFrame<'_>> {
     if frame.len() < ETH_HEADER_LEN {
         return None;
     }
@@ -139,14 +129,13 @@ pub fn parse_eth_ipv4_udp(frame: &[u8]) -> Option<ParsedUdpFrame<'_>>
 
     // Peel up to 2 VLAN tags (802.1Q / QinQ 802.1ad).
     for _ in 0..2 {
-        if ethertype == ETHERTYPE_VLAN_8021Q || ethertype ==
-ETHERTYPE_VLAN_8021AD {
-             vlan_tagged = true;
-             let next_et_offset = l3_offset.checked_add(2)?;
-             ethertype = read_be_u16(frame, next_et_offset)?;
-             l3_offset = l3_offset.checked_add(VLAN_TAG_LEN)?;
+        if ethertype == ETHERTYPE_VLAN_8021Q || ethertype == ETHERTYPE_VLAN_8021AD {
+            vlan_tagged = true;
+            let next_et_offset = l3_offset.checked_add(2)?;
+            ethertype = read_be_u16(frame, next_et_offset)?;
+            l3_offset = l3_offset.checked_add(VLAN_TAG_LEN)?;
         } else {
-             break;
+            break;
         }
     }
 
@@ -189,8 +178,7 @@ ETHERTYPE_VLAN_8021AD {
 
     let l4_offset = l3_offset.checked_add(ihl_bytes)?;
     let ip_payload_len = ip_total_len - ihl_bytes;
-    let udp_slice =
-frame.get(l4_offset..l4_offset.checked_add(ip_payload_len)?)?;
+    let udp_slice = frame.get(l4_offset..l4_offset.checked_add(ip_payload_len)?)?;
     if udp_slice.len() < UDP_HEADER_LEN {
         return None;
     }
@@ -203,11 +191,9 @@ frame.get(l4_offset..l4_offset.checked_add(ip_payload_len)?)?;
         return None;
     }
 
-    let payload_offset_in_frame =
-l4_offset.checked_add(UDP_HEADER_LEN)?;
+    let payload_offset_in_frame = l4_offset.checked_add(UDP_HEADER_LEN)?;
     let payload_len = udp_len - UDP_HEADER_LEN;
-    let payload_end =
-payload_offset_in_frame.checked_add(payload_len)?;
+    let payload_end = payload_offset_in_frame.checked_add(payload_len)?;
     let payload = frame.get(payload_offset_in_frame..payload_end)?;
 
     Some(ParsedUdpFrame {
@@ -215,8 +201,8 @@ payload_offset_in_frame.checked_add(payload_len)?;
         dst_ip,
         src_port,
         dst_port,
-           vlan_tagged,
-           payload_offset_in_frame,
-           payload,
-     })
+        vlan_tagged,
+        payload_offset_in_frame,
+        payload,
+    })
 }

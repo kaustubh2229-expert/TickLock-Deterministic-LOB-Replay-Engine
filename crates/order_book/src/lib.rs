@@ -1,15 +1,10 @@
-#![deny(
-     unsafe_op_in_unsafe_fn,
-     clippy::float_arithmetic,
-     clippy::float_cmp
-)]
+#![deny(unsafe_op_in_unsafe_fn, clippy::float_arithmetic, clippy::float_cmp)]
 
 pub mod order_map;
 
 pub use cpp_kernels::{
-     has_avx512_support, scan_levels_and_vwap,
-scan_levels_and_vwap_scalar, PriceLevel,
-     VwapScanResult, NO_INDEX,
+    has_avx512_support, scan_levels_and_vwap, scan_levels_and_vwap_scalar, PriceLevel,
+    VwapScanResult, NO_INDEX,
 };
 pub use order_map::OrderMap;
 
@@ -18,29 +13,28 @@ use core::marker::PhantomData;
 use core::mem::{align_of, size_of};
 use core::ptr::{self, NonNull};
 use core_types::{OrderId, Price, Qty, Side, SymbolId, TimestampNs};
-use mem_infra::{ArenaMemory, MemError, SlabAllocator, SlabIndex,
-SlabSlot, CACHE_LINE_SIZE};
+use mem_infra::{ArenaMemory, MemError, SlabAllocator, SlabIndex, SlabSlot, CACHE_LINE_SIZE};
 
 /// Cache-line-aligned (`64B`) L3 intrusive order node stored inside `SlabAllocator<OrderNode>`.
 #[repr(C, align(64))]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct OrderNode {
-     pub order_id: OrderId,                   // offset 0..8
-     pub price: Price,                        // offset 8..16
-     pub qty: Qty,                            // offset 16..24
-     pub entry_ts: TimestampNs, // offset 24..32
-     pub prev_order: SlabIndex, // offset 32..36
-     pub next_order: SlabIndex, // offset 36..40
-     pub level_idx: SlabIndex, // offset 40..44
-     pub side: Side,                          // offset 44..45
-     pub _pad: [u8; 19],                      // offset 45..64
+    pub order_id: OrderId,     // offset 0..8
+    pub price: Price,          // offset 8..16
+    pub qty: Qty,              // offset 16..24
+    pub entry_ts: TimestampNs, // offset 24..32
+    pub prev_order: SlabIndex, // offset 32..36
+    pub next_order: SlabIndex, // offset 36..40
+    pub level_idx: SlabIndex,  // offset 40..44
+    pub side: Side,            // offset 44..45
+    pub _pad: [u8; 19],        // offset 45..64
 }
 
 const _: () = {
-     assert!(size_of::<OrderNode>() == 64);
-   assert!(align_of::<OrderNode>() == 64);
-   assert!(size_of::<SlabSlot<OrderNode>>() == 64);
-   assert!(size_of::<SlabSlot<PriceLevel>>() == 64);
+    assert!(size_of::<OrderNode>() == 64);
+    assert!(align_of::<OrderNode>() == 64);
+    assert!(size_of::<SlabSlot<OrderNode>>() == 64);
+    assert!(size_of::<SlabSlot<PriceLevel>>() == 64);
 };
 
 /// Deterministic fill record emitted when an incoming order crosses resting liquidity.
@@ -85,11 +79,11 @@ pub struct ReduceOutcome {
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum BookError {
     Mem(MemError),
-   InvalidQty,
-   DuplicateOrderId(OrderId),
-   OrderNotFound(OrderId),
-   OrderCapacityExceeded,
-   LevelCapacityExceeded,
+    InvalidQty,
+    DuplicateOrderId(OrderId),
+    OrderNotFound(OrderId),
+    OrderCapacityExceeded,
+    LevelCapacityExceeded,
 }
 
 impl From<MemError> for BookError {
@@ -123,16 +117,12 @@ impl OrderBookConfig {
     pub const fn required_arena_bytes(&self) -> usize {
         let orders = self.max_orders as usize;
         let total_levels = (self.max_levels_per_side as usize) * 2;
-        let order_slab_bytes = orders *
-size_of::<SlabSlot<OrderNode>>() + (orders / 8) + 256;
+        let order_slab_bytes = orders * size_of::<SlabSlot<OrderNode>>() + (orders / 8) + 256;
         let level_slab_bytes =
-            total_levels * size_of::<SlabSlot<PriceLevel>>() +
-(total_levels / 8) + 256;
-        let flat_sides_bytes = total_levels * size_of::<PriceLevel>()
-+ 256;
+            total_levels * size_of::<SlabSlot<PriceLevel>>() + (total_levels / 8) + 256;
+        let flat_sides_bytes = total_levels * size_of::<PriceLevel>() + 256;
         let map_bytes = OrderMap::required_bytes(orders) + 256;
-        order_slab_bytes + level_slab_bytes + flat_sides_bytes +
-map_bytes + 4096
+        order_slab_bytes + level_slab_bytes + flat_sides_bytes + map_bytes + 4096
     }
 }
 
@@ -150,45 +140,38 @@ struct FlatLevelSide<'arena> {
 // SAFETY: Exclusively owns its arena slice for `'arena`. unsafe impl Send for FlatLevelSide<'_> {}
 
 impl<'arena> FlatLevelSide<'arena> {
-    fn new_in(
-        arena: &'arena ArenaMemory,
-        cap: usize,
-        is_bid: bool,
-    ) -> Result<Self, MemError> {
+    fn new_in(arena: &'arena ArenaMemory, cap: usize, is_bid: bool) -> Result<Self, MemError> {
         if cap == 0 {
-             return Err(MemError::ZeroCapacity);
+            return Err(MemError::ZeroCapacity);
         }
-        let ptr = arena.alloc_zeroed_array::<PriceLevel,
-CACHE_LINE_SIZE>(cap)?;
+        let ptr = arena.alloc_zeroed_array::<PriceLevel, CACHE_LINE_SIZE>(cap)?;
         Ok(Self {
-             ptr,
-             len: 0,
-             cap,
-             is_bid,
-             _marker: PhantomData,
+            ptr,
+            len: 0,
+            cap,
+            is_bid,
+            _marker: PhantomData,
         })
     }
 
     #[inline]
     fn as_slice(&self) -> &[PriceLevel] {
         // SAFETY: `self.ptr` is valid for `self.len <= self.cap` initialized elements.
-        unsafe { core::slice::from_raw_parts(self.ptr.as_ptr(),
-self.len) }
+        unsafe { core::slice::from_raw_parts(self.ptr.as_ptr(), self.len) }
     }
 
     #[inline]
     fn as_mut_slice(&mut self) -> &mut [PriceLevel] {
         // SAFETY: Exclusive `&mut self`; `self.ptr` is valid for `self.len <= self.cap`.
-        unsafe { core::slice::from_raw_parts_mut(self.ptr.as_ptr(),
-self.len) }
+        unsafe { core::slice::from_raw_parts_mut(self.ptr.as_ptr(), self.len) }
     }
 
     #[inline]
     fn best(&self) -> Option<&PriceLevel> {
         if self.len == 0 {
-             None
+            None
         } else {
-             Some(&self.as_slice()[0])
+            Some(&self.as_slice()[0])
         }
     }
 
@@ -198,11 +181,11 @@ self.len) }
         let slice = self.as_slice();
         let is_bid = self.is_bid;
         slice.binary_search_by(|lvl| {
-             if is_bid {
-                 price.cmp(&lvl.price) // descending
-             } else {
-                 lvl.price.cmp(&price) // ascending
-             }
+            if is_bid {
+                price.cmp(&lvl.price) // descending
+            } else {
+                lvl.price.cmp(&price) // ascending
+            }
         })
     }
 
@@ -215,19 +198,18 @@ self.len) }
         level_slab: &mut SlabAllocator<'arena, PriceLevel>,
     ) -> Result<(), BookError> {
         if self.len >= self.cap {
-             return Err(BookError::LevelCapacityExceeded);
+            return Err(BookError::LevelCapacityExceeded);
         }
         debug_assert!(pos <= self.len);
 
-       let shift_count = self.len - pos;
-       level.sorted_pos = pos as u32;
+        let shift_count = self.len - pos;
+        level.sorted_pos = pos as u32;
 
         // SAFETY: `self.len < self.cap`, so shifting `shift_count` elements right by 1 stays in bounds.
         unsafe {
             let base = self.ptr.as_ptr();
             if shift_count > 0 {
-                ptr::copy(base.add(pos), base.add(pos + 1),
-shift_count);
+                ptr::copy(base.add(pos), base.add(pos + 1), shift_count);
             }
             ptr::write(base.add(pos), level);
         }
@@ -235,11 +217,9 @@ shift_count);
 
         // Synchronize `sorted_pos` for shifted levels in both flat array and level slab.
         let slice = self.as_mut_slice();
-        for (idx, shifted) in slice.iter_mut().enumerate().skip(pos +
-1) {
+        for (idx, shifted) in slice.iter_mut().enumerate().skip(pos + 1) {
             shifted.sorted_pos = idx as u32;
-            if let Some(slab_lvl) =
-level_slab.get_mut(shifted.slab_idx) {
+            if let Some(slab_lvl) = level_slab.get_mut(shifted.slab_idx) {
                 slab_lvl.sorted_pos = idx as u32;
             }
         }
@@ -262,8 +242,7 @@ level_slab.get_mut(shifted.slab_idx) {
             let base = self.ptr.as_ptr();
             let val = ptr::read(base.add(pos));
             if shift_count > 0 {
-                ptr::copy(base.add(pos + 1), base.add(pos),
-shift_count);
+                ptr::copy(base.add(pos + 1), base.add(pos), shift_count);
             }
             val
         };
@@ -272,9 +251,8 @@ shift_count);
         let slice = self.as_mut_slice();
         for (idx, shifted) in slice.iter_mut().enumerate().skip(pos) {
             shifted.sorted_pos = idx as u32;
-            if let Some(slab_lvl) =
-level_slab.get_mut(shifted.slab_idx) {
-                 slab_lvl.sorted_pos = idx as u32;
+            if let Some(slab_lvl) = level_slab.get_mut(shifted.slab_idx) {
+                slab_lvl.sorted_pos = idx as u32;
             }
         }
 
@@ -308,24 +286,17 @@ pub struct LimitOrderBook<'arena> {
 impl<'arena> LimitOrderBook<'arena> {
     /// Allocates all slabs, flat sorted level arrays, and the Robin Hood `OrderMap` inside `arena`.
     /// Must be called during `SimPhase::Init`.
-    pub fn new_in(
-        arena: &'arena ArenaMemory,
-        config: OrderBookConfig,
-    ) -> Result<Self, BookError> {
+    pub fn new_in(arena: &'arena ArenaMemory, config: OrderBookConfig) -> Result<Self, BookError> {
         let total_levels = config
             .max_levels_per_side
             .checked_mul(2)
             .ok_or(MemError::ArithmeticOverflow)?;
 
-        let order_slab = SlabAllocator::new_in(arena,
-config.max_orders)?;
+        let order_slab = SlabAllocator::new_in(arena, config.max_orders)?;
         let level_slab = SlabAllocator::new_in(arena, total_levels)?;
-        let order_map = OrderMap::new_in(arena, config.max_orders as
-usize)?;
-        let bids = FlatLevelSide::new_in(arena,
-config.max_levels_per_side as usize, true)?;
-        let asks = FlatLevelSide::new_in(arena,
-config.max_levels_per_side as usize, false)?;
+        let order_map = OrderMap::new_in(arena, config.max_orders as usize)?;
+        let bids = FlatLevelSide::new_in(arena, config.max_levels_per_side as usize, true)?;
+        let asks = FlatLevelSide::new_in(arena, config.max_levels_per_side as usize, false)?;
 
         Ok(Self {
             symbol_id: config.symbol_id,
@@ -447,58 +418,57 @@ config.max_levels_per_side as usize, false)?;
         let mut fill_count = 0usize;
 
         // 1. Price-time priority matching against opposing side when crossing.
-    while remaining > 0 {
-        let opp_best = match side {
-            Side::Bid => self.asks.best().copied(),
-            Side::Ask => self.bids.best().copied(),
-        };
-        let Some(opp_lvl) = opp_best else {
-            break;
-        };
-        let crosses = match side {
-            Side::Bid => price >= opp_lvl.price,
-            Side::Ask => price <= opp_lvl.price,
-        };
-        if !crosses {
-            break;
-        }
-
-        let resting_idx = opp_lvl.head_order;
-        debug_assert_ne!(resting_idx, NO_INDEX);
-
-        let (resting_id, resting_qty) = {
-            let node = self
-                .order_slab
-                .get(resting_idx)
-                .expect("head_order must be occupied");
-            (node.order_id, node.qty.raw())
-        };
-
-        let trade_qty = remaining.min(resting_qty);
-        let resting_full = trade_qty == resting_qty;
-
-        if fill_count < fills_out.len() {
-            fills_out[fill_count] = FillRecord {
-                resting_order_id: resting_id,
-                aggressive_order_id: order_id,
-                exec_price: opp_lvl.price,
-                exec_qty: Qty::from_raw(trade_qty),
-                ts,
-                aggressive_side: side as u8,
-                resting_fully_filled: resting_full as u8,
-                _pad: [0u8; 22],
+        while remaining > 0 {
+            let opp_best = match side {
+                Side::Bid => self.asks.best().copied(),
+                Side::Ask => self.bids.best().copied(),
             };
-        }
-        fill_count += 1;
-        filled = filled.saturating_add(trade_qty);
-        remaining -= trade_qty;
+            let Some(opp_lvl) = opp_best else {
+                break;
+            };
+            let crosses = match side {
+                Side::Bid => price >= opp_lvl.price,
+                Side::Ask => price <= opp_lvl.price,
+            };
+            if !crosses {
+                break;
+            }
 
-        if resting_full {
-            self.remove_order_by_index(resting_idx);
-               } else {
-                   self.reduce_order_qty_by_index(resting_idx,
-trade_qty);
-               }
+            let resting_idx = opp_lvl.head_order;
+            debug_assert_ne!(resting_idx, NO_INDEX);
+
+            let (resting_id, resting_qty) = {
+                let node = self
+                    .order_slab
+                    .get(resting_idx)
+                    .expect("head_order must be occupied");
+                (node.order_id, node.qty.raw())
+            };
+
+            let trade_qty = remaining.min(resting_qty);
+            let resting_full = trade_qty == resting_qty;
+
+            if fill_count < fills_out.len() {
+                fills_out[fill_count] = FillRecord {
+                    resting_order_id: resting_id,
+                    aggressive_order_id: order_id,
+                    exec_price: opp_lvl.price,
+                    exec_qty: Qty::from_raw(trade_qty),
+                    ts,
+                    aggressive_side: side as u8,
+                    resting_fully_filled: resting_full as u8,
+                    _pad: [0u8; 22],
+                };
+            }
+            fill_count += 1;
+            filled = filled.saturating_add(trade_qty);
+            remaining -= trade_qty;
+
+            if resting_full {
+                self.remove_order_by_index(resting_idx);
+            } else {
+                self.reduce_order_qty_by_index(resting_idx, trade_qty);
+            }
         }
 
         // 2. Rest any remaining leaves passively on `side`.
@@ -508,41 +478,41 @@ trade_qty);
                 return Err(BookError::OrderCapacityExceeded);
             }
 
-               let level_idx = self.get_or_create_level(side, price)?;
-               let tail_prev = self
-                   .level_slab
-                   .get(level_idx)
-                   .expect("level must exist")
-                   .tail_order;
+            let level_idx = self.get_or_create_level(side, price)?;
+            let tail_prev = self
+                .level_slab
+                .get(level_idx)
+                .expect("level must exist")
+                .tail_order;
 
-               let node = OrderNode {
-                   order_id,
-                   price,
-                   qty: Qty::from_raw(remaining),
-                   entry_ts: ts,
-                   prev_order: tail_prev,
-                   next_order: NO_INDEX,
-                   level_idx,
-                   side,
-                   _pad: [0u8; 19],
-               };
+            let node = OrderNode {
+                order_id,
+                price,
+                qty: Qty::from_raw(remaining),
+                entry_ts: ts,
+                prev_order: tail_prev,
+                next_order: NO_INDEX,
+                level_idx,
+                side,
+                _pad: [0u8; 19],
+            };
 
-               let order_idx = self
-                   .order_slab
-                   .alloc(node)
-                   .map_err(|_| BookError::OrderCapacityExceeded)?;
+            let order_idx = self
+                .order_slab
+                .alloc(node)
+                .map_err(|_| BookError::OrderCapacityExceeded)?;
 
-               match self.order_map.insert(order_id, order_idx) {
-                   Ok(true) => {}
-                   Ok(false) => {
-                       let _ = self.order_slab.free(order_idx);
-                       return Err(BookError::DuplicateOrderId(order_id));
-                   }
-                   Err(()) => {
-                       let _ = self.order_slab.free(order_idx);
-                       return Err(BookError::OrderCapacityExceeded);
-                   }
-               }
+            match self.order_map.insert(order_id, order_idx) {
+                Ok(true) => {}
+                Ok(false) => {
+                    let _ = self.order_slab.free(order_idx);
+                    return Err(BookError::DuplicateOrderId(order_id));
+                }
+                Err(()) => {
+                    let _ = self.order_slab.free(order_idx);
+                    return Err(BookError::OrderCapacityExceeded);
+                }
+            }
 
             // O(1) FIFO tail insertion into intrusive doubly-linked list.
             if tail_prev != NO_INDEX {
@@ -563,8 +533,7 @@ trade_qty);
                 }
                 lvl.tail_order = order_idx;
                 lvl.order_count += 1;
-                lvl.total_qty =
-Qty::from_raw(lvl.total_qty.raw().saturating_add(remaining));
+                lvl.total_qty = Qty::from_raw(lvl.total_qty.raw().saturating_add(remaining));
                 *lvl
             };
 
@@ -596,43 +565,43 @@ Qty::from_raw(lvl.total_qty.raw().saturating_add(remaining));
             .get(order_id)
             .ok_or(BookError::OrderNotFound(order_id))?;
 
-         let (cur_qty, price, side) = {
-             let node = self
-                 .order_slab
-                 .get(order_idx)
-                 .expect("mapped order must be occupied");
-             (node.qty.raw(), node.price, node.side)
-         };
+        let (cur_qty, price, side) = {
+            let node = self
+                .order_slab
+                .get(order_idx)
+                .expect("mapped order must be occupied");
+            (node.qty.raw(), node.price, node.side)
+        };
 
-         let dec = match cancel_qty {
-             None => cur_qty,
-             Some(q) => {
-                 if q.raw() <= 0 {
-                     return Err(BookError::InvalidQty);
-                 }
-                 q.raw().min(cur_qty)
-             }
-         };
+        let dec = match cancel_qty {
+            None => cur_qty,
+            Some(q) => {
+                if q.raw() <= 0 {
+                    return Err(BookError::InvalidQty);
+                }
+                q.raw().min(cur_qty)
+            }
+        };
 
-         if dec >= cur_qty {
-             self.remove_order_by_index(order_idx);
-             Ok(ReduceOutcome {
-                 reduced_qty: Qty::from_raw(cur_qty),
-                 remaining_qty: Qty::ZERO,
-                 price,
-                 side: side as u8,
-                 removed_order: true,
-             })
-         } else {
-             self.reduce_order_qty_by_index(order_idx, dec);
-             Ok(ReduceOutcome {
-                 reduced_qty: Qty::from_raw(dec),
-                 remaining_qty: Qty::from_raw(cur_qty - dec),
-                 price,
-                 side: side as u8,
-                 removed_order: false,
-             })
-         }
+        if dec >= cur_qty {
+            self.remove_order_by_index(order_idx);
+            Ok(ReduceOutcome {
+                reduced_qty: Qty::from_raw(cur_qty),
+                remaining_qty: Qty::ZERO,
+                price,
+                side: side as u8,
+                removed_order: true,
+            })
+        } else {
+            self.reduce_order_qty_by_index(order_idx, dec);
+            Ok(ReduceOutcome {
+                reduced_qty: Qty::from_raw(dec),
+                remaining_qty: Qty::from_raw(cur_qty - dec),
+                price,
+                side: side as u8,
+                removed_order: false,
+            })
+        }
     }
 
     /// O(1) passive execution against a resting order (e.g., ITCH `'E'` / `'C'` feed replay).
@@ -669,8 +638,7 @@ Qty::from_raw(lvl.total_qty.raw().saturating_add(remaining));
             .get(orig_order_id)
             .ok_or(BookError::OrderNotFound(orig_order_id))?;
 
-        if new_order_id != orig_order_id &&
-self.order_map.get(new_order_id).is_some() {
+        if new_order_id != orig_order_id && self.order_map.get(new_order_id).is_some() {
             return Err(BookError::DuplicateOrderId(new_order_id));
         }
 
@@ -683,29 +651,26 @@ self.order_map.get(new_order_id).is_some() {
         };
 
         // Fast O(1) in-place size reduction preserving time priority.
-        if orig_order_id == new_order_id && new_price == old_price &&
-new_qty.raw() <= old_qty {
+        if orig_order_id == new_order_id && new_price == old_price && new_qty.raw() <= old_qty {
             let dec = old_qty - new_qty.raw();
             if dec > 0 {
-                 self.reduce_order_qty_by_index(order_idx, dec);
+                self.reduce_order_qty_by_index(order_idx, dec);
             }
             return Ok(AddOutcome {
-                 filled_qty: Qty::ZERO,
-                 leaves_qty: new_qty,
-                 fill_count: 0,
-                 resting_slab_idx: Some(order_idx),
+                filled_qty: Qty::ZERO,
+                leaves_qty: new_qty,
+                fill_count: 0,
+                resting_slab_idx: Some(order_idx),
             });
         }
 
         // Cancel original resting order, then submit replacement (handles crossing cleanly).
         self.remove_order_by_index(order_idx);
-        self.add_limit_order(new_order_id, side, new_price, new_qty,
-ts, fills_out)
+        self.add_limit_order(new_order_id, side, new_price, new_qty, ts, fills_out)
     }
 
     /// Finds an existing price level or allocates a new one from `level_slab` and inserts into the flat array.
-    fn get_or_create_level(&mut self, side: Side, price: Price) ->
-Result<SlabIndex, BookError> {
+    fn get_or_create_level(&mut self, side: Side, price: Price) -> Result<SlabIndex, BookError> {
         let flat = match side {
             Side::Bid => &mut self.bids,
             Side::Ask => &mut self.asks,
@@ -714,42 +679,37 @@ Result<SlabIndex, BookError> {
         match flat.find_pos(price) {
             Ok(pos) => Ok(flat.as_slice()[pos].slab_idx),
             Err(insert_pos) => {
-                 if flat.len >= flat.cap || self.level_slab.is_full() {
-                     return Err(BookError::LevelCapacityExceeded);
-                 }
-                 let placeholder = PriceLevel::new(price, side,
-NO_INDEX, insert_pos as u32);
-                 let slab_idx = self
-                     .level_slab
-                     .alloc(placeholder)
-                     .map_err(|_| BookError::LevelCapacityExceeded)?;
+                if flat.len >= flat.cap || self.level_slab.is_full() {
+                    return Err(BookError::LevelCapacityExceeded);
+                }
+                let placeholder = PriceLevel::new(price, side, NO_INDEX, insert_pos as u32);
+                let slab_idx = self
+                    .level_slab
+                    .alloc(placeholder)
+                    .map_err(|_| BookError::LevelCapacityExceeded)?;
 
-                 let level = PriceLevel::new(price, side, slab_idx,
-insert_pos as u32);
-                 if let Some(slot) = self.level_slab.get_mut(slab_idx)
-{
-                     *slot = level;
+                let level = PriceLevel::new(price, side, slab_idx, insert_pos as u32);
+                if let Some(slot) = self.level_slab.get_mut(slab_idx) {
+                    *slot = level;
                 }
 
-                 if let Err(e) = flat.insert_at(insert_pos, level, &mut
-self.level_slab) {
-                     let _ = self.level_slab.free(slab_idx);
-                     return Err(e);
-                 }
-                 Ok(slab_idx)
+                if let Err(e) = flat.insert_at(insert_pos, level, &mut self.level_slab) {
+                    let _ = self.level_slab.free(slab_idx);
+                    return Err(e);
+                }
+                Ok(slab_idx)
             }
         }
     }
 
     /// O(1) quantity reduction on a live order (keeps order in its intrusive DLL slot).
     #[inline]
-    fn reduce_order_qty_by_index(&mut self, order_idx: SlabIndex,
-dec_raw: i64) {
+    fn reduce_order_qty_by_index(&mut self, order_idx: SlabIndex, dec_raw: i64) {
         let (level_idx, side) = {
             let node = self
-                 .order_slab
-                 .get_mut(order_idx)
-                 .expect("order_idx must be occupied");
+                .order_slab
+                .get_mut(order_idx)
+                .expect("order_idx must be occupied");
             debug_assert!(dec_raw > 0 && dec_raw < node.qty.raw());
             node.qty = Qty::from_raw(node.qty.raw() - dec_raw);
             (node.level_idx, node.side)
@@ -757,11 +717,10 @@ dec_raw: i64) {
 
         let updated_level = {
             let lvl = self
-                 .level_slab
-                 .get_mut(level_idx)
-                 .expect("level_idx must be occupied");
-            lvl.total_qty = Qty::from_raw(lvl.total_qty.raw() -
-dec_raw);
+                .level_slab
+                .get_mut(level_idx)
+                .expect("level_idx must be occupied");
+            lvl.total_qty = Qty::from_raw(lvl.total_qty.raw() - dec_raw);
             *lvl
         };
 
@@ -813,35 +772,34 @@ dec_raw);
                 lvl.tail_order = node.prev_order;
             }
             lvl.order_count -= 1;
-            lvl.total_qty = Qty::from_raw(lvl.total_qty.raw() -
-node.qty.raw());
+            lvl.total_qty = Qty::from_raw(lvl.total_qty.raw() - node.qty.raw());
             (lvl.order_count == 0, *lvl)
         };
 
         if level_empty {
             debug_assert_eq!(updated_level.total_qty, Qty::ZERO);
             debug_assert_eq!(updated_level.head_order, NO_INDEX);
-             debug_assert_eq!(updated_level.tail_order, NO_INDEX);
+            debug_assert_eq!(updated_level.tail_order, NO_INDEX);
 
-             let pos = updated_level.sorted_pos as usize;
-             match node.side {
-                 Side::Bid => {
-                     self.bids.remove_at(pos, &mut self.level_slab);
-                 }
-                 Side::Ask => {
-                     self.asks.remove_at(pos, &mut self.level_slab);
-                 }
-             }
-             self.level_slab
-                 .free(node.level_idx)
-                 .expect("empty level must be freeable");
-             self.refresh_bbo();
-         } else {
-             match node.side {
-                 Side::Bid => self.bids.sync_level(&updated_level),
-                 Side::Ask => self.asks.sync_level(&updated_level),
-             }
-         }
+            let pos = updated_level.sorted_pos as usize;
+            match node.side {
+                Side::Bid => {
+                    self.bids.remove_at(pos, &mut self.level_slab);
+                }
+                Side::Ask => {
+                    self.asks.remove_at(pos, &mut self.level_slab);
+                }
+            }
+            self.level_slab
+                .free(node.level_idx)
+                .expect("empty level must be freeable");
+            self.refresh_bbo();
+        } else {
+            match node.side {
+                Side::Bid => self.bids.sync_level(&updated_level),
+                Side::Ask => self.asks.sync_level(&updated_level),
+            }
+        }
     }
 
     /// Exhaustive structural audit verifying:
@@ -850,47 +808,53 @@ node.qty.raw());
     /// 3. Exact slab-to-flat-array level identity, intrusive DLL bidirectional linkage,
     ///     exact per-level volume and order-count sums, and global `OrderMap`/`SlabAllocator` parity.
     pub fn verify_invariants(&self) {
-        assert_eq!(self.order_slab.len() as usize,
-self.order_map.len());
+        assert_eq!(self.order_slab.len() as usize, self.order_map.len());
         assert_eq!(
-             self.level_slab.len() as usize,
-             self.bids.len + self.asks.len
+            self.level_slab.len() as usize,
+            self.bids.len + self.asks.len
         );
 
         assert_eq!(self.best_bid, self.bids.best().map(|l| l.price));
         assert_eq!(self.best_ask, self.asks.best().map(|l| l.price));
 
-        if let (Some(bid), Some(ask)) = (self.best_bid, self.best_ask)
-{
-             assert!(
-                 bid < ask,
-                 "CROSSED BOOK INVARIANT VIOLATED: best_bid={bid:?} >=
+        if let (Some(bid), Some(ask)) = (self.best_bid, self.best_ask) {
+            assert!(
+                bid < ask,
+                "CROSSED BOOK INVARIANT VIOLATED: best_bid={bid:?} >=
 best_ask={ask:?}"
-             );
-          }
+            );
+        }
 
-          let mut total_orders_seen = 0u32;
+        let mut total_orders_seen = 0u32;
 
-          for (is_bid, side_enum, levels) in [
-               (true, Side::Bid, self.bids.as_slice()),
-               (false, Side::Ask, self.asks.as_slice()),
-          ] {
-               for (pos, lvl) in levels.iter().enumerate() {
-                   assert_eq!(lvl.sorted_pos as usize, pos);
-                   assert_eq!(lvl.side, side_enum as u8);
-                   assert!(lvl.order_count > 0);
-                   assert!(lvl.total_qty.raw() > 0);
+        for (is_bid, side_enum, levels) in [
+            (true, Side::Bid, self.bids.as_slice()),
+            (false, Side::Ask, self.asks.as_slice()),
+        ] {
+            for (pos, lvl) in levels.iter().enumerate() {
+                assert_eq!(lvl.sorted_pos as usize, pos);
+                assert_eq!(lvl.side, side_enum as u8);
+                assert!(lvl.order_count > 0);
+                assert!(lvl.total_qty.raw() > 0);
 
-                  // Verify strict price sorting across contiguous flat array.
+                // Verify strict price sorting across contiguous flat array.
                 if pos > 0 {
                     let prev_price = levels[pos - 1].price;
                     let ord = prev_price.cmp(&lvl.price);
                     if is_bid {
-                        assert_eq!(ord, Ordering::Greater, "bids not
-strictly descending");
+                        assert_eq!(
+                            ord,
+                            Ordering::Greater,
+                            "bids not
+strictly descending"
+                        );
                     } else {
-                        assert_eq!(ord, Ordering::Less, "asks not
-strictly ascending");
+                        assert_eq!(
+                            ord,
+                            Ordering::Less,
+                            "asks not
+strictly ascending"
+                        );
                     }
                 }
 
@@ -913,24 +877,30 @@ strictly ascending");
                         .get(cur)
                         .expect("intrusive node must be occupied");
                     assert_eq!(node.prev_order, prev);
-                           assert_eq!(node.level_idx, lvl.slab_idx);
-                           assert_eq!(node.price, lvl.price);
-                           assert_eq!(node.side, side_enum);
-                           assert!(node.qty.raw() > 0);
-                           assert_eq!(self.order_map.get(node.order_id),
-Some(cur));
+                    assert_eq!(node.level_idx, lvl.slab_idx);
+                    assert_eq!(node.price, lvl.price);
+                    assert_eq!(node.side, side_enum);
+                    assert!(node.qty.raw() > 0);
+                    assert_eq!(self.order_map.get(node.order_id), Some(cur));
 
-                           sum_qty += node.qty.raw();
-                           count += 1;
-                           prev = cur;
-                           cur = node.next_order;
-                      }
+                    sum_qty += node.qty.raw();
+                    count += 1;
+                    prev = cur;
+                    cur = node.next_order;
+                }
 
-                      assert_eq!(prev, lvl.tail_order, "DLL tail mismatch");
-                      assert_eq!(count, lvl.order_count, "level order_count
-mismatch");
-                assert_eq!(sum_qty, lvl.total_qty.raw(), "level
-total_qty sum mismatch");
+                assert_eq!(prev, lvl.tail_order, "DLL tail mismatch");
+                assert_eq!(
+                    count, lvl.order_count,
+                    "level order_count
+mismatch"
+                );
+                assert_eq!(
+                    sum_qty,
+                    lvl.total_qty.raw(),
+                    "level
+total_qty sum mismatch"
+                );
 
                 total_orders_seen += count;
             }

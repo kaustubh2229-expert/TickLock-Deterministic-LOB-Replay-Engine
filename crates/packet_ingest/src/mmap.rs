@@ -18,42 +18,38 @@ pub struct MmapCapture {
 
 impl MmapCapture {
     /// Opens and memory-maps a PCAP/PCAPNG file during `SimPhase::Init`.
-    pub fn open<P: AsRef<Path>>(path: P) -> Result<Self, IngestError>
-{
-         let file = File::open(path).map_err(|e|
-IngestError::IoError(e.raw_os_error().unwrap_or(-1)))?;
-         Self::from_file(&file)
+    pub fn open<P: AsRef<Path>>(path: P) -> Result<Self, IngestError> {
+        let file =
+            File::open(path).map_err(|e| IngestError::IoError(e.raw_os_error().unwrap_or(-1)))?;
+        Self::from_file(&file)
     }
 
     #[cfg(unix)]
     pub fn from_file(file: &File) -> Result<Self, IngestError> {
-         use std::os::unix::io::AsRawFd;
+        use std::os::unix::io::AsRawFd;
 
-         let metadata = file
-             .metadata()
-             .map_err(|e|
-IngestError::IoError(e.raw_os_error().unwrap_or(-1)))?;
-         let len_u64 = metadata.len();
-         if len_u64 == 0 {
-             return Err(IngestError::EmptyFile);
-         }
-         let len = usize::try_from(len_u64).map_err(|_|
-IngestError::FileTooLarge)?;
+        let metadata = file
+            .metadata()
+            .map_err(|e| IngestError::IoError(e.raw_os_error().unwrap_or(-1)))?;
+        let len_u64 = metadata.len();
+        if len_u64 == 0 {
+            return Err(IngestError::EmptyFile);
+        }
+        let len = usize::try_from(len_u64).map_err(|_| IngestError::FileTooLarge)?;
 
-         // SAFETY: Valid file descriptor, non-zero length, read-only private mapping.
-         let ptr = unsafe {
-             libc::mmap(
-                 core::ptr::null_mut(),
-                 len,
-                 libc::PROT_READ,
-                 libc::MAP_PRIVATE,
-                 file.as_raw_fd(),
-                 0,
+        // SAFETY: Valid file descriptor, non-zero length, read-only private mapping.
+        let ptr = unsafe {
+            libc::mmap(
+                core::ptr::null_mut(),
+                len,
+                libc::PROT_READ,
+                libc::MAP_PRIVATE,
+                file.as_raw_fd(),
+                0,
             )
         };
         if ptr == libc::MAP_FAILED {
-            let err =
-std::io::Error::last_os_error().raw_os_error().unwrap_or(-1);
+            let err = std::io::Error::last_os_error().raw_os_error().unwrap_or(-1);
             return Err(IngestError::MmapFailed(err));
         }
 
@@ -63,8 +59,7 @@ std::io::Error::last_os_error().raw_os_error().unwrap_or(-1);
             let _ = libc::madvise(ptr, len, libc::MADV_SEQUENTIAL);
         }
 
-        let base =
-NonNull::new(ptr.cast::<u8>()).ok_or(IngestError::MmapFailed(-1))?;
+        let base = NonNull::new(ptr.cast::<u8>()).ok_or(IngestError::MmapFailed(-1))?;
         Ok(Self { base, len })
     }
 
@@ -74,8 +69,7 @@ NonNull::new(ptr.cast::<u8>()).ok_or(IngestError::MmapFailed(-1))?;
 
         let metadata = file
             .metadata()
-            .map_err(|e|
-IngestError::IoError(e.raw_os_error().unwrap_or(-1)))?;
+            .map_err(|e| IngestError::IoError(e.raw_os_error().unwrap_or(-1)))?;
         if metadata.len() == 0 {
             return Err(IngestError::EmptyFile);
         }
@@ -83,8 +77,7 @@ IngestError::IoError(e.raw_os_error().unwrap_or(-1)))?;
         let mut reader = file;
         reader
             .read_to_end(&mut raw)
-            .map_err(|e|
-IngestError::IoError(e.raw_os_error().unwrap_or(-1)))?;
+            .map_err(|e| IngestError::IoError(e.raw_os_error().unwrap_or(-1)))?;
         Ok(Self {
             buf: raw.into_boxed_slice(),
         })
@@ -95,13 +88,12 @@ IngestError::IoError(e.raw_os_error().unwrap_or(-1)))?;
     pub fn as_bytes(&self) -> &[u8] {
         #[cfg(unix)]
         {
-             // SAFETY: `self.base` is valid and immutable for `self.len` bytes until `Drop`.
-             unsafe { core::slice::from_raw_parts(self.base.as_ptr(),
-self.len) }
+            // SAFETY: `self.base` is valid and immutable for `self.len` bytes until `Drop`.
+            unsafe { core::slice::from_raw_parts(self.base.as_ptr(), self.len) }
         }
         #[cfg(not(unix))]
         {
-             &self.buf
+            &self.buf
         }
     }
 
@@ -132,7 +124,7 @@ impl Drop for MmapCapture {
     fn drop(&mut self) {
         // SAFETY: `self.base` and `self.len` were returned by `libc::mmap` in `from_file`.
         unsafe {
-             let _ = libc::munmap(self.base.as_ptr().cast(), self.len);
+            let _ = libc::munmap(self.base.as_ptr().cast(), self.len);
         }
     }
 }

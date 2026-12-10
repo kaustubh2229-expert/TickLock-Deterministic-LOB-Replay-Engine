@@ -16,9 +16,9 @@ impl SimPhase {
     #[inline]
     const fn from_u8(v: u8) -> Self {
         match v {
-             0 => Self::Init,
-             1 => Self::Running,
-             _ => Self::Teardown,
+            0 => Self::Init,
+            1 => Self::Running,
+            _ => Self::Teardown,
         }
     }
 }
@@ -61,7 +61,7 @@ pub fn snapshot_stats() -> AllocStats {
         allocs: ALLOC_COUNT.load(Ordering::Acquire),
         deallocs: DEALLOC_COUNT.load(Ordering::Acquire),
         violations: VIOLATION_COUNT.load(Ordering::Acquire),
-   }
+    }
 }
 
 /// RAII scope guard that enters `SimPhase::Running` and restores the previous phase on drop.
@@ -82,8 +82,7 @@ impl Drop for RunningGuard {
 #[must_use]
 pub fn enter_running_scope() -> RunningGuard {
     RUNNING_OWNER.with(|owner| owner.set(true));
-    let prev = GLOBAL_PHASE.swap(SimPhase::Running as u8,
-Ordering::AcqRel);
+    let prev = GLOBAL_PHASE.swap(SimPhase::Running as u8, Ordering::AcqRel);
     RunningGuard {
         previous: SimPhase::from_u8(prev),
     }
@@ -92,18 +91,17 @@ Ordering::AcqRel);
 #[inline(always)]
 fn enforce_not_running(op: &'static str, size: usize, align: usize) {
     let owned = RUNNING_OWNER.with(|owner| owner.get());
-    if owned && GLOBAL_PHASE.load(Ordering::Acquire) == SimPhase::Running as u8
-{
+    if owned && GLOBAL_PHASE.load(Ordering::Acquire) == SimPhase::Running as u8 {
         // Atomically disarm before panicking so Rust's panic formatter/unwinder does not recurse.
         let _ = GLOBAL_PHASE.compare_exchange(
-             SimPhase::Running as u8,
-             SimPhase::Teardown as u8,
-             Ordering::AcqRel,
-             Ordering::Relaxed,
+            SimPhase::Running as u8,
+            SimPhase::Teardown as u8,
+            Ordering::AcqRel,
+            Ordering::Relaxed,
         );
         VIOLATION_COUNT.fetch_add(1, Ordering::Relaxed);
         panic!(
-             "ZERO-ALLOC VIOLATION: heap {op} (size={size} bytes,
+            "ZERO-ALLOC VIOLATION: heap {op} (size={size} bytes,
 align={align}) attempted during SimPhase::Running"
         );
     }
@@ -177,8 +175,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for SimAllocGuard<A> {
     }
 
     #[inline]
-    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size:
-usize) -> *mut u8 {
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         if !is_test_harness_main_thread() {
             enforce_not_running("realloc", new_size, layout.align());
         }
@@ -193,7 +190,6 @@ usize) -> *mut u8 {
 macro_rules! install_alloc_guard {
     () => {
         #[global_allocator]
-        static LOB_SIM_GLOBAL_ALLOC: $crate::SimAllocGuard =
-$crate::SimAllocGuard::new();
+        static LOB_SIM_GLOBAL_ALLOC: $crate::SimAllocGuard = $crate::SimAllocGuard::new();
     };
 }

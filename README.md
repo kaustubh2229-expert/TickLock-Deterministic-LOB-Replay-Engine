@@ -12,3 +12,17 @@ cargo run -p sim_runner --release -- --strategy obim --verify-determinism --even
 OBIM parameters are configurable with `--obim-*` flags; see `TEST.md` and
 `reports/obim/OBIM_IMPLEMENTATION.md` for the supported options and validation
 results. Historical PCAPs can be replayed with `--pcap <path>`.
+
+## TickLock Research Terminal
+
+Start the single-port local dashboard with:
+
+```powershell
+cargo run -p ticklock_server
+```
+
+Open http://127.0.0.1:4777. Strategies, generated/uploaded datasets, run
+configurations, and measured reports persist in SQLite under `ticklock-data/`.
+OBIM and the existing market-maker are registered as built-ins; custom
+declarative rules execute through the same `sim_runner::run_pcap_replay` engine.
+See [DASHBOARD.md](DASHBOARD.md) for API, release, and troubleshooting details.

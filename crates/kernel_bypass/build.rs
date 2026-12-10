@@ -2,24 +2,24 @@ use std::env;
 use std::process::Command;
 
 fn main() {
-   println!("cargo:rerun-if-changed=csrc/dpdk_shim.c");
-   println!("cargo:rerun-if-changed=csrc/efvi_shim.c");
-   println!("cargo:rerun-if-env-changed=DPDK_INCLUDE_DIR");
-   println!("cargo:rerun-if-env-changed=DPDK_LIB_DIR");
-   println!("cargo:rerun-if-env-changed=EFVI_INCLUDE_DIR");
-   println!("cargo:rerun-if-env-changed=EFVI_LIB_DIR");
+    println!("cargo:rerun-if-changed=csrc/dpdk_shim.c");
+    println!("cargo:rerun-if-changed=csrc/efvi_shim.c");
+    println!("cargo:rerun-if-env-changed=DPDK_INCLUDE_DIR");
+    println!("cargo:rerun-if-env-changed=DPDK_LIB_DIR");
+    println!("cargo:rerun-if-env-changed=EFVI_INCLUDE_DIR");
+    println!("cargo:rerun-if-env-changed=EFVI_LIB_DIR");
 
-  if env::var_os("CARGO_FEATURE_DPDK").is_some() {
-      build_dpdk_shim();
-  }
+    if env::var_os("CARGO_FEATURE_DPDK").is_some() {
+        build_dpdk_shim();
+    }
     if env::var_os("CARGO_FEATURE_EF_VI").is_some() {
         build_efvi_shim();
     }
 }
 
 fn build_dpdk_shim() {
-   let mut build = cc::Build::new();
-   build.file("csrc/dpdk_shim.c").std("c11").warnings(true);
+    let mut build = cc::Build::new();
+    build.file("csrc/dpdk_shim.c").std("c11").warnings(true);
 
     let mut configured = false;
 
@@ -29,8 +29,14 @@ fn build_dpdk_shim() {
     }
     if let Ok(lib) = env::var("DPDK_LIB_DIR") {
         println!("cargo:rustc-link-search=native={lib}");
-        for name in ["rte_eal", "rte_ethdev", "rte_mbuf", "rte_mempool", "rte_ring"] {
-           println!("cargo:rustc-link-lib={name}");
+        for name in [
+            "rte_eal",
+            "rte_ethdev",
+            "rte_mbuf",
+            "rte_mempool",
+            "rte_ring",
+        ] {
+            println!("cargo:rustc-link-lib={name}");
         }
     }
 
@@ -42,45 +48,45 @@ fn build_dpdk_shim() {
             if cflags.status.success() {
                 let text = String::from_utf8_lossy(&cflags.stdout);
                 for tok in text.split_whitespace() {
-                   if let Some(dir) = tok.strip_prefix("-I") {
-                       build.include(dir);
-                   } else {
-                       build.flag(tok);
-                   }
+                    if let Some(dir) = tok.strip_prefix("-I") {
+                        build.include(dir);
+                    } else {
+                        build.flag(tok);
+                    }
                 }
                 configured = true;
             }
         }
 
-      if let Ok(libs) = Command::new("pkg-config")
-          .args(["--libs", "libdpdk"])
-          .output()
-      {
+        if let Ok(libs) = Command::new("pkg-config")
+            .args(["--libs", "libdpdk"])
+            .output()
+        {
             if libs.status.success() {
-                 let text = String::from_utf8_lossy(&libs.stdout);
-                 for tok in text.split_whitespace() {
+                let text = String::from_utf8_lossy(&libs.stdout);
+                for tok in text.split_whitespace() {
                     if let Some(dir) = tok.strip_prefix("-L") {
                         println!("cargo:rustc-link-search=native={dir}");
                     } else if let Some(lib) = tok.strip_prefix("-l") {
                         println!("cargo:rustc-link-lib={lib}");
                     }
-                 }
+                }
             }
         }
     }
 
-  assert!(
-     configured,
-     "DPDK feature enabled, but neither pkg-config (`libdpdk`) nor `DPDK_INCLUDE_DIR` was
+    assert!(
+        configured,
+        "DPDK feature enabled, but neither pkg-config (`libdpdk`) nor `DPDK_INCLUDE_DIR` was
 found."
-  );
+    );
 
     build.compile("kb_dpdk_shim");
 }
 
 fn build_efvi_shim() {
-   let mut build = cc::Build::new();
-   build.file("csrc/efvi_shim.c").std("c11").warnings(true);
+    let mut build = cc::Build::new();
+    build.file("csrc/efvi_shim.c").std("c11").warnings(true);
 
     if let Ok(inc) = env::var("EFVI_INCLUDE_DIR") {
         build.include(inc);

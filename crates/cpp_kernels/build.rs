@@ -15,10 +15,8 @@ fn main() {
         .compile("lob_cpp_kernels");
 
     // Dedicated AVX-512F + AVX-512BW translation unit guarded by runtime CPUID dispatch.
-    let target_arch =
-env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
-    let target_env =
-env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
+    let target_arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
+    let target_env = env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
 
     let mut avx_build = cc::Build::new();
     avx_build
@@ -34,9 +32,9 @@ env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
 
     if target_arch == "x86_64" {
         if target_env == "msvc" {
-             avx_build.flag("/arch:AVX512");
+            avx_build.flag("/arch:AVX512");
         } else {
-             avx_build.flag("-mavx512f").flag("-mavx512bw");
+            avx_build.flag("-mavx512f").flag("-mavx512bw");
         }
     }
 
