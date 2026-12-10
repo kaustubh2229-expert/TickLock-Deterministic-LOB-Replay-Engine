@@ -1,0 +1,32 @@
+TickLock — Business Source License 1.1 (BSL-1.1)
+
+Copyright (c) 2026 TickLock Author. All Rights Reserved.
+
+Licensor: TickLock
+
+Licensed Work: TickLock — Deterministic Limit Order Book Replay Engine
+
+Additional Use Grant:
+You may use, copy, view, modify, and share this code for FREE for:
+- Personal learning
+- Academic / Research
+- Open-source / Non-commercial projects
+- Portfolio / Job interviews
+
+You may NOT use this code for:
+- Commercial trading, live trading, prop trading
+- Selling, reselling, or offering this code / a derived product as a service
+- Using it inside a fund, broker, HFT firm, or any revenue-generating business
+- Hosting it as a paid SaaS / API
+
+without a separate Commercial License from the Licensor.
+
+Commercial License:
+If you want to use TickLock commercially, contact the author for a Commercial License.
+Commercial use without a license is a violation of this license.
+
+Change Date: 01 January 2030
+On the Change Date, this code will automatically become available under the MIT License.
+
+This is not legal advice, this is a standard BSL-1.1 style license to protect the author's work.
+For questions, contact via GitHub Issues on the TickLock repository.

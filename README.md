@@ -1,5 +1,6 @@
 # LOB simulator PDF reconstruction
-
+## 📜 License
+**BSL-1.1** — Free for learning & research. Commercial use requires a license. See [LICENSE](./LICENSE) file.
 Source: project 7.pdf (509 pages). Latest named file revisions selected; workspace membership merged. Original extracted text included for auditing earlier revisions and snippets. PDF line wrapping and prose boundaries may require manual repair. Rust toolchain unavailable here; no compilation or tests performed. C/C++ components retained as specified in source. Hardware features require appropriate Linux drivers and SDKs. Review deployment script before running as root.
 
 ```sh
