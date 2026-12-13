@@ -10,6 +10,7 @@ use core_types::{Price, Qty, Side, TimestampNs};
 
 pub const STRATEGY_ABI_VERSION: u32 = 1;
 
+/// One visible level in a caller-owned L2 book view. Price and quantity use `core_types` scale.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default)]
 pub struct L2Level {
@@ -19,6 +20,7 @@ pub struct L2Level {
     pub _pad: u32,
 }
 
+/// Borrowed, read-only L2 view passed to ABI callbacks.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default)]
 pub struct BookView {
@@ -30,6 +32,7 @@ pub struct BookView {
     pub ask_len: u32,
 }
 
+/// Fixed-layout order request emitted by a strategy callback.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default)]
 pub struct OrderIntent {
@@ -42,8 +45,9 @@ pub struct OrderIntent {
     pub qty: Qty,
 }
 
-/// Fixed-capacity SPSC intent ring for the native/Python boundary. Producers and consumers own
-/// opposite cursors; the ring never allocates after construction and preserves callback order.
+/// Bounded lock-free single-producer/single-consumer intent queue for the native/Python boundary.
+/// Producers and consumers own opposite cursors; the ring never allocates after construction and
+/// preserves callback order.
 pub struct IntentRing<const N: usize> {
     slots: [UnsafeCell<OrderIntent>; N],
     write: AtomicUsize,
@@ -123,6 +127,7 @@ impl<const N: usize> Default for IntentRing<N> {
     }
 }
 
+/// One trade or fill notification passed to a strategy callback.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default)]
 pub struct FillEvent {
@@ -134,8 +139,10 @@ pub struct FillEvent {
     pub _pad: [u8; 7],
 }
 
+/// Callback supplied to a plugin for emitting an intent into the caller-owned output buffer.
 pub type EmitFn = unsafe extern "C" fn(ctx: *mut c_void, intent: *const OrderIntent) -> bool;
 
+/// Versioned callback table implemented by an external strategy library.
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct StrategyVTable {

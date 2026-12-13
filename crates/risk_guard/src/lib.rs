@@ -2,6 +2,7 @@
 
 use core_types::{Price, Qty, Side, TimestampNs};
 
+/// Fixed-point and rate limits applied before an order enters the execution path.
 #[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct RiskLimits {
@@ -28,6 +29,7 @@ impl Default for RiskLimits {
     }
 }
 
+/// Stable rejection discriminant for risk decisions.
 #[repr(u8)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum RejectReason {
@@ -41,6 +43,7 @@ pub enum RejectReason {
     SelfTrade = 7,
 }
 
+/// Order intent evaluated by [`RiskGuard`].
 #[repr(C)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct OrderIntent {
@@ -52,6 +55,7 @@ pub struct OrderIntent {
     pub symbol_id: u32,
 }
 
+/// Result of the inline risk evaluation.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct RiskDecision {
     pub accepted: bool,

@@ -1,78 +1,136 @@
-# TickLock institutional limit-order-book simulator
+# TickLock Deterministic LOB Replay Engine
 
-TickLock is a deterministic, fixed-point Rust workspace for replaying multi-venue market data,
-simulating queue-aware execution, and validating strategy behavior against live-wire contracts.
-Every timestamp is integer nanoseconds and monetary calculations use `i128` intermediates.
+TickLock is a headless Rust/C/C++ workspace for replaying packet-captured market data through a deterministic limit-order-book, matching, latency, strategy, risk, accounting, and telemetry pipeline. It is designed for quantitative research and execution-simulation evaluation; it is not a hosted service, exchange certification, or claim of live-trading profitability.
+
+## Scope and problem
+
+Execution research is sensitive to queue position, partial fills, feed/order latency, fixed-point fees, inventory, and event ordering. TickLock keeps those dimensions in an offline reproducible process. A run can be repeated with the same capture bytes, seed, configuration, feature set, and supported toolchain, then compared through book, fill, P&L, and event-log SHA-256 digests.
+
+The intended users are quantitative researchers, market-microstructure engineers, Rust systems engineers, and acquiring teams performing source-code evaluation. The repository does not include exchange entitlements, proprietary historical data, a FIX session service, a browser UI, a database, production credentials, or a live deployment package.
 
 ## Architecture
 
-```text
-PCAP / DPDK / ef_vi → packet_ingest → time_sync / merge / gap recovery → protocol_codecs
-                                      ↓
-             order_book → matching_sim (FIFO / pro-rata / LMM / auctions)
-                                      ↓
-       strategy_abi / PyO3 → risk_guard → ExecutionSink
-                                      ↓
-       sim_runner → deterministic telemetry / SHA-256 digests / ticklock diff
+```mermaid
+flowchart LR
+  C[PCAP / PCAPNG / optional native RX] --> I[packet_ingest]
+  I --> P[protocol_codecs]
+  P --> B[order_book]
+  B --> M[matching_sim]
+  M --> G[latency_impact]
+  G --> S[sim_runner strategies]
+  S --> R[risk_guard]
+  R --> X[execution sinks]
+  X --> A[accounting and telemetry]
+  A --> D[SHA-256 / Parquet / reports]
 ```
 
-The dependency flow is `core_types` → `mem_infra` → `packet_ingest`, `order_book`, and
-`protocol_codecs` → `matching_sim` → `sim_runner`. `strategy_abi` and `risk_guard` are standalone
-integration boundaries; `kernel_bypass` and `cpp_kernels` contain optional native paths.
+The detailed ownership map is in [`docs/03-architecture/system-architecture.md`](docs/03-architecture/system-architecture.md). Initialization allocates arenas, books, slabs, schedulers, histograms, and SPSC rings before the optional zero-allocation running phase.
 
-## Feature matrix
+## Actual capabilities
 
-| Capability | Default | Optional configuration |
-|---|---:|---|
-| Offline PCAP/PCAPNG | yes | `kernel_bypass/offline_pcap` |
-| AVX-512 / AVX2 dispatch | runtime | x86-64 CPU feature detection |
-| ARM64 NEON dispatch | runtime | AArch64 target |
-| DPDK RX/TX | no | `kernel_bypass --features dpdk` |
-| Solarflare ef_vi | no | `kernel_bypass --features ef_vi` |
-| Dynamic strategy plugins | no | `strategy_abi --features dynamic` |
-| PyO3 research module | no | `strategy_abi --features python` + maturin |
-| Parquet telemetry | no | `sim_runner --features parquet` |
-| Loom SPSC permutations | no | `mem_infra --features loom` |
-| Huge pages / CPU pinning | best effort | Linux privileges, `ArenaConfig::{huge_page_size,cpu_core}`; 2 MiB or 1 GiB `MAP_HUGETLB` |
+| Capability | Repository status |
+|---|---|
+| Fixed-point prices, quantities, notional, and P&L | Implemented; `10^-8` scale with checked/saturating operations and widened intermediates. |
+| L2/L3-style visible order-book reconstruction | Implemented and invariant-tested for supported normalized events. |
+| PCAP/PCAPNG capture parsing | Implemented and tested across endian/timestamp variants. |
+| ITCH, OUCH, and FAST codec modules | Implemented as codec surfaces; venue/session completeness is not certified. |
+| FIFO, pro-rata, LMM, and auction simulation | Implemented deterministic policies; venue-rule parity remains partial. |
+| Queue position, partial fills, fees, iceberg behavior | Implemented model paths with matching-fidelity tests. |
+| Feed/order latency and seeded jitter | Implemented in `latency_impact`; calibration is user-supplied. |
+| Risk gate and kill-switch model | Implemented; equivalence to a live risk service is unverified. |
+| Market maker and OBIM strategies | Implemented and exercised by integration tests/CLI. |
+| Dynamic strategy ABI and Python memory views | Optional implemented interfaces; packaging and isolation are caller responsibilities. |
+| DPDK/ef_vi, huge pages, CPU affinity | Platform-dependent native paths; real hardware was not available in this Windows validation. |
+| Parquet telemetry | Optional dependency/feature path; no persistent application state is required. |
+| FIX session engine or exchange certification | Not implemented/claimed. |
 
-## Reproducible verification
+See [`docs/01-overview/feature-matrix.md`](docs/01-overview/feature-matrix.md) for evidence and boundaries.
+
+## Prerequisites and build
+
+Rust stable with Cargo, `rustfmt`, and `clippy` is required. A C/C++ compiler is required for `cpp_kernels` and native build scripts. Linux DPDK/ef_vi paths additionally require vendor SDKs, headers, drivers, NICs, and privileges. Python and maturin are required only for the optional PyO3 strategy surface.
+
+The validated host used Rust `1.100.1` and `x86_64-pc-windows-msvc`; CPU identity was unavailable in the restricted environment, so benchmark numbers are non-portable.
+
+```powershell
+cargo check --workspace --locked
+cargo build --workspace --release --locked
+cargo run -p sim_runner --bin ticklock --release -- --events 100000
+```
+
+Without `--pcap`, `ticklock` generates a temporary synthetic ITCH 5.0 capture, replays it, prints event/fill/accounting counts, latency histograms, allocation counters, and four digests, then removes the temporary file.
+
+## Strategies, latency, and determinism
+
+```powershell
+cargo run -p sim_runner --bin ticklock --release -- --strategy market_maker --events 1000000
+cargo run -p sim_runner --bin ticklock --release -- --strategy obim --events 1000000
+cargo run -p sim_runner --bin ticklock --release -- --strategy obim --seed 42 --feed-latency-ns 12000 --order-latency-ns 18000 --events 1000000
+cargo run -p sim_runner --bin ticklock --release -- --strategy obim --verify-determinism --events 1000000
+```
+
+OBIM options are documented in [`docs/10-api-reference/cli-and-configuration.md`](docs/10-api-reference/cli-and-configuration.md). Supplying a latency flag selects a constant profile for that leg; otherwise the default seeded profile is used. Determinism compares Run A and Run B; it does not make the simulated market historical or live-realistic.
+
+## Historical replay
+
+```powershell
+cargo run -p sim_runner --bin ticklock --release -- --pcap C:\captures\venue-session.pcap --strategy obim
+```
+
+The capture must exist and contain supported UDP/feed framing and message dialect. Record its hash, symbol mapping, timestamp assumptions, and legal redistribution basis. `sample.pcap` is a placeholder path, not a repository fixture.
+
+## Benchmarking and integration
+
+```powershell
+cargo run -p sim_runner --bin ticklock --release -- --bench --events 1000000
+cargo bench -p sim_runner --release --locked
+```
+
+The CLI reports stage p50/p90/p99/p99.9 histograms, throughput, and running-phase allocation counters. Observed Windows synthetic runs reached roughly 2.14–2.46M events/s with zero running allocations, but CPU identity was unavailable and these values must not be generalized. See [`docs/09-performance/benchmark-results.md`](docs/09-performance/benchmark-results.md).
+
+Rust callers use `sim_runner` exports and `ExecutionStrategy`. Native consumers use `strategy_abi` version 1 `StrategyVTable` with synchronous callbacks and caller-owned output buffers. Python can use the optional `PythonL2View`; a complete wheel/maturin distribution is not included. C++ integration is currently the `cpp_kernels` internal ABI boundary.
+
+## Repository map
+
+```text
+crates/core_types       fixed-point and timestamp primitives
+crates/mem_infra        arena, slab, SPSC, allocator guard
+crates/packet_ingest    mmap capture, wire timestamps, sequence recovery
+crates/protocol_codecs  ITCH/OUCH/FAST normalization
+crates/order_book       visible book and invariants
+crates/matching_sim     fills, queues, policies, auctions
+crates/latency_impact   seeded latency and impact scheduler
+crates/risk_guard       deterministic order gate
+crates/sim_runner       replay orchestration, CLI, reports
+crates/strategy_abi     C ABI, dynamic loader, Python view
+crates/kernel_bypass    offline/native packet paths
+crates/cpp_kernels      C++ SIMD/scalar kernels
+crates/ticklock_*       reusable strategy/configuration helpers
+docs/                   engineering and due-diligence documentation
+reports/                existing research reports, not production certification
+```
+
+## Validation
 
 ```powershell
 cargo fmt --all -- --check
-cargo test --workspace --locked
-cargo run -p sim_runner --bin ticklock --release -- --verify-determinism --events 1000000
-cargo run -p sim_runner --bin ticklock -- diff --run-a run-a.ticks --run-b run-b.ticks
+cargo check --workspace --locked
+cargo build --workspace --release --locked
+cargo test --workspace --release --locked
+cargo doc --workspace --no-deps --locked
+cargo test --workspace --doc --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-`ticklock diff` consumes 24-byte little-endian records `(timestamp_ns, sequence_number,
-state_hash)` and reports the first divergence. Latency reports must record CPU model, microcode,
-kernel, NIC, queue/core pinning, compiler version, and feature set alongside p50/p99/p99.9 ns.
-Do not copy benchmark numbers between machines or claim a production SLA from the simulator alone.
-
-## Headless CLI workflows
-
-The primary executable is the offline `ticklock` binary:
+For the exact deterministic test, pass the filter to the test harness:
 
 ```powershell
-cargo run -p sim_runner --bin ticklock --release -- --events 1000000
-cargo run -p sim_runner --bin ticklock --release -- --strategy obim --events 1000000
-cargo run -p sim_runner --bin ticklock --release -- --verify-determinism --events 1000000
-cargo run -p sim_runner --bin ticklock --release -- --strategy obim --verify-determinism --events 1000000
-cargo run -p sim_runner --bin ticklock --release -- --bench --events 1000000
-cargo run -p sim_runner --bin ticklock --release -- --pcap sample.pcap --strategy obim
+cargo test -p sim_runner --release --test determinism_and_strategy --locked -- --exact determinism_10m_events_bit_exact_sha256_zero_heap
 ```
 
-The same engine is available as Rust libraries. `strategy_abi` provides the stable external
-strategy boundary and optional PyO3/maturin research bindings; `sim_runner` exports structured
-telemetry and optional Parquet without persistent application state.
+## Limitations, licensing, and handover
 
-## Safety boundaries
+Queue reconstruction cannot recover unobserved hidden orders or missing market data. Impact parameters require calibration. Protocol modules do not establish venue certification. Native networking paths require target hardware. Dynamic plugins are trusted in-process code. The repository contains no proprietary data or exchange entitlements. Independent accounting reconciliation, security review, SBOM generation, and commercial license confirmation remain buyer responsibilities.
 
-Native bypass code is Linux/driver dependent and must be reviewed before privileged setup.
-When DPDK or ef_vi headers are unavailable, the optional feature matrix builds against explicit
-unavailable-device stubs; those stubs return a deterministic unsupported-device error and never
-claim that packets were transmitted. A configured Linux build selects the real zero-copy rings.
-External strategy plugins receive only versioned `#[repr(C)]` records and synchronous callbacks;
-`strategy_abi::IntentRing` is the bounded SPSC order-intent handoff, while the PyO3
-`PythonL2View` exposes read-only memoryviews over caller-owned L2 arrays. Plugins must not retain
-borrowed book pointers or call back after the callback returns.
+The current `LICENSE` is BSL-1.1-style and explicitly restricts commercial use without a separate commercial license. Do not infer that source-code acquisition, trading use, or data redistribution rights are granted by this repository. Begin a technical handover with [`docs/16-technical-due-diligence/buyer-evaluation-guide.md`](docs/16-technical-due-diligence/buyer-evaluation-guide.md) and [`docs/16-technical-due-diligence/acquisition-acceptance-checklist.md`](docs/16-technical-due-diligence/acquisition-acceptance-checklist.md).
+
