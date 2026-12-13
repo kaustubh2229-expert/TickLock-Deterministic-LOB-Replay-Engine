@@ -1,12 +1,21 @@
 use core_types::{OrderId, Price, Qty, Side, SymbolId, TimestampNs, SCALE_FACTOR};
 use matching_sim::{
     FeeSchedule, FillMode, FillProbabilityBounds, IcebergConfig, LiquidityRole, MatchingSimulator,
-    SimConfig, StrategyFill, StrategyOrderId, SynthOrderStatus, TimeInForce,
+    ProRata, SimConfig, StrategyFill, StrategyOrderId, SynthOrderStatus, TimeInForce,
 };
 use mem_infra::{enter_running_scope, snapshot_stats, ArenaConfig, ArenaMemory};
 use order_book::{LimitOrderBook, OrderBookConfig};
 
 mem_infra::install_alloc_guard!();
+
+#[test]
+fn matching_simulator_policy_is_compile_time_selectable() {
+    let sym = SymbolId(99);
+    let cfg = SimConfig::default_for_symbol(sym);
+    let arena = ArenaMemory::new(ArenaConfig::new(cfg.required_arena_bytes())).expect("arena");
+    let _sim =
+        MatchingSimulator::<ProRata>::new_in_with_policy(&arena, cfg).expect("pro-rata simulator");
+}
 
 #[inline(always)]
 fn splitmix64(state: &mut u64) -> u64 {

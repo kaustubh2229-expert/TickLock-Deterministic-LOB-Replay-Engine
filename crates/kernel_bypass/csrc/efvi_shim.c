@@ -183,6 +183,15 @@ KB_EFVI_BUF_STRIDE);
     ef_vi_receive_push(&ctx->vi);
 }
 
+int kb_efvi_transmit(
+  struct kb_efvi_ctx *ctx,
+  ef_addr dma_addr,
+  uint16_t len,
+  uint32_t request_id) {
+  if (ctx == NULL || len == 0) return -22;
+  return ef_vi_transmit(&ctx->vi, dma_addr, len, (ef_request_id)request_id);
+}
+
 void kb_efvi_close(struct kb_efvi_ctx *ctx) {
   if (ctx == NULL) {
       return;

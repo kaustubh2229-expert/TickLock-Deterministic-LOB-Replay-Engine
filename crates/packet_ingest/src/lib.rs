@@ -1,11 +1,16 @@
 #![deny(unsafe_op_in_unsafe_fn)]
+#![allow(clippy::large_enum_variant, clippy::unnecessary_map_or)]
 
 pub mod capture;
 pub mod mmap;
+pub mod time_sync;
 pub mod wire;
 
 pub use capture::{CaptureCursor, CaptureFormat, RawPacketRef, LINKTYPE_ETHERNET};
 pub use mmap::MmapCapture;
+pub use time_sync::{
+    ClockAligner, FeedRecovery, MergeHeap, MergeKey, RecoveryState, RetransmissionRequest,
+};
 pub use wire::{
     parse_eth_ipv4_udp, read_be_u16, read_be_u32, read_be_u64, swap_u16_branchless,
     swap_u32_branchless, swap_u64_branchless, ParsedUdpFrame,
@@ -229,6 +234,8 @@ pub struct PacketIngestEngine<'a, P = BigEndianFeedHeader> {
     cursor: CaptureCursor<'a>,
     parser: P,
     seq_tracker: SequenceTracker,
+    clock_aligner: ClockAligner,
+    recovery: FeedRecovery,
     stats: IngestStats,
 }
 
@@ -249,6 +256,8 @@ impl<'a, P: FeedHeaderParser> PacketIngestEngine<'a, P> {
             cursor,
             parser,
             seq_tracker: SequenceTracker::new(),
+            clock_aligner: ClockAligner::new(),
+            recovery: FeedRecovery::new(),
             stats: IngestStats::default(),
         })
     }
@@ -263,6 +272,38 @@ impl<'a, P: FeedHeaderParser> PacketIngestEngine<'a, P> {
     #[must_use]
     pub const fn stats(&self) -> IngestStats {
         self.stats
+    }
+
+    #[inline]
+    #[must_use]
+    pub const fn recovery(&self) -> FeedRecovery {
+        self.recovery
+    }
+
+    #[inline]
+    #[must_use]
+    pub const fn retransmission_request(&self) -> Option<RetransmissionRequest> {
+        self.recovery.last_request()
+    }
+
+    /// Transition a detected gap into a modeled retransmission request.
+    pub fn request_retransmission(&mut self) -> Option<RetransmissionRequest> {
+        self.recovery.request_retransmission()
+    }
+
+    /// Calibrate NIC capture timestamps against exchange-engine timestamps.
+    pub fn observe_clock_pair(&mut self, nic_ts: TimestampNs, exchange_ts: TimestampNs) {
+        self.clock_aligner.observe_pair(nic_ts, exchange_ts);
+    }
+
+    /// Reads the next descriptor and returns its capture timestamp normalized to the calibrated
+    /// exchange clock. The ordinary `next_descriptor` method remains raw-capture compatible.
+    pub fn next_aligned_descriptor(&mut self) -> Result<Option<PacketDescriptor>, IngestError> {
+        let Some(mut descriptor) = self.next_descriptor()? else {
+            return Ok(None);
+        };
+        descriptor.capture_ts = self.clock_aligner.normalize(descriptor.capture_ts);
+        Ok(Some(descriptor))
     }
 
     /// Reads and dissects the next valid UDP market-data packet into a `PacketDescriptor`.
@@ -288,6 +329,7 @@ impl<'a, P: FeedHeaderParser> PacketIngestEngine<'a, P> {
             };
 
             let seq_check = self.seq_tracker.observe(feed_hdr.seq_num);
+            self.recovery.observe(feed_hdr.seq_num);
             let vlan_flag = (udp.vlan_tagged as u16) * FLAG_VLAN_TAGGED;
             let payload_offset = raw
                 .frame_offset
@@ -353,6 +395,42 @@ impl<'a, P: FeedHeaderParser> PacketIngestEngine<'a, P> {
             }
         }
 
+        Ok(self.stats)
+    }
+
+    /// Streaming variant of [`Self::ingest_all_into`] that publishes calibrated monotonic
+    /// capture timestamps after `observe_clock_pair` has established the clock offset.
+    pub fn ingest_all_aligned_into<const N: usize>(
+        &mut self,
+        producer: &mut SpscProducer<'_, PacketDescriptor, N>,
+    ) -> Result<IngestStats, IngestError> {
+        let mut staging = [PacketDescriptor::default(); DEFAULT_INGEST_BATCH];
+
+        loop {
+            let mut count = 0usize;
+            while count < DEFAULT_INGEST_BATCH {
+                match self.next_aligned_descriptor()? {
+                    Some(desc) => {
+                        staging[count] = desc;
+                        count += 1;
+                    }
+                    None => break,
+                }
+            }
+            if count == 0 {
+                break;
+            }
+
+            let mut pushed = 0usize;
+            while pushed < count {
+                let n = producer.try_push_batch(&staging[pushed..count]);
+                if n == 0 {
+                    spin_loop();
+                } else {
+                    pushed += n;
+                }
+            }
+        }
         Ok(self.stats)
     }
 }

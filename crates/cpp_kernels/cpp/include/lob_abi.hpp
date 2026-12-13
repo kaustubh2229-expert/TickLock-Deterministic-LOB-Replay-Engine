@@ -112,4 +112,14 @@ lob::VwapScanResult avx512_scan_levels_and_vwap(
     std::size_t num_levels,
     std::int64_t* out_cum_depth) noexcept;
 
+lob::VwapScanResult avx2_scan_levels_and_vwap(
+    const lob::PriceLevel* levels,
+    std::size_t num_levels,
+    std::int64_t* out_cum_depth) noexcept;
+
+lob::VwapScanResult neon_scan_levels_and_vwap(
+    const lob::PriceLevel* levels,
+    std::size_t num_levels,
+    std::int64_t* out_cum_depth) noexcept;
+
 } // extern "C"

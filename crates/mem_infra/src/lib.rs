@@ -1,4 +1,9 @@
 #![deny(unsafe_op_in_unsafe_fn)]
+#![allow(
+    clippy::manual_is_multiple_of,
+    clippy::needless_lifetimes,
+    clippy::mut_from_ref
+)]
 
 pub mod alloc_guard;
 pub mod arena;
@@ -9,7 +14,7 @@ pub use alloc_guard::{
     current_phase, enter_running_scope, set_phase, snapshot_stats, AllocStats, RunningGuard,
     SimAllocGuard, SimPhase,
 };
-pub use arena::{ArenaConfig, ArenaMemory};
+pub use arena::{pin_current_thread, ArenaConfig, ArenaMemory, HugePageSize};
 pub use slab::{SlabAllocator, SlabIndex, SlabSlot, FREE_LIST_END};
 pub use spsc::{OwnedConsumer, OwnedProducer, SpscConsumer, SpscProducer, SpscRingBuffer};
 

@@ -62,6 +62,12 @@ extern "C" {
         rx_pkts: *mut *mut rte_mbuf,
         nb_pkts: u16,
     ) -> u16;
+    pub fn kb_rte_eth_tx_burst(
+        port_id: u16,
+        queue_id: u16,
+        tx_pkts: *mut *mut rte_mbuf,
+        nb_pkts: u16,
+    ) -> u16;
 
     /// Hot-path zero-copy payload pointer wrapper (`rte_pktmbuf_mtod`).
     pub fn kb_rte_pktmbuf_mtod(m: *const rte_mbuf) -> *const u8;

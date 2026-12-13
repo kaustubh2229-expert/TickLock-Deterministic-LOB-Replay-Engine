@@ -6,6 +6,16 @@ use core::ptr::{self, NonNull};
 
 #[cfg(target_os = "linux")]
 const HUGE_PAGE_2MB: usize = 2 * 1024 * 1024;
+#[cfg(target_os = "linux")]
+const HUGE_PAGE_1GB: usize = 1024 * 1024 * 1024;
+
+/// Explicit hugepage size requested for an arena mapping.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum HugePageSize {
+    #[default]
+    TwoMiB,
+    OneGiB,
+}
 
 struct AssertCacheAligned<const ALIGN: usize>;
 impl<const ALIGN: usize> AssertCacheAligned<ALIGN> {
@@ -54,8 +64,12 @@ pub struct ArenaConfig {
     pub capacity_bytes: usize,
     /// Attempt `MAP_HUGETLB` (2 MiB pages on Linux) before falling back to regular pages.
     pub try_huge_pages: bool,
+    /// Hugepage size used for the explicit `MAP_HUGETLB` attempt.
+    pub huge_page_size: HugePageSize,
     /// Pre-fault and zero every mapped page during `Init` to eliminate hot-path minor faults.
     pub prefault: bool,
+    /// Optionally pin the initializing thread to one logical CPU on Linux.
+    pub cpu_core: Option<usize>,
 }
 
 impl ArenaConfig {
@@ -64,7 +78,9 @@ impl ArenaConfig {
         Self {
             capacity_bytes,
             try_huge_pages: true,
+            huge_page_size: HugePageSize::TwoMiB,
             prefault: true,
+            cpu_core: None,
         }
     }
 }
@@ -88,8 +104,15 @@ impl ArenaMemory {
         let usable_capacity =
             align_up(config.capacity_bytes, CACHE_LINE_SIZE).ok_or(MemError::ArithmeticOverflow)?;
 
-        let (base, mapped_len, used_huge_pages) =
-            Self::os_map(usable_capacity, config.try_huge_pages)?;
+        if let Some(core_id) = config.cpu_core {
+            pin_current_thread(core_id)?;
+        }
+
+        let (base, mapped_len, used_huge_pages) = Self::os_map(
+            usable_capacity,
+            config.try_huge_pages,
+            config.huge_page_size,
+        )?;
 
         debug_assert_eq!(base.as_ptr() as usize % CACHE_LINE_SIZE, 0);
 
@@ -113,6 +136,7 @@ impl ArenaMemory {
     fn os_map(
         usable_capacity: usize,
         try_huge_pages: bool,
+        huge_page_size: HugePageSize,
     ) -> Result<(NonNull<u8>, usize, bool), MemError> {
         // SAFETY: `sysconf(_SC_PAGESIZE)` is a read-only POSIX query.
         let raw_page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) };
@@ -124,14 +148,21 @@ impl ArenaMemory {
 
         #[cfg(target_os = "linux")]
         if try_huge_pages {
-            if let Some(huge_len) = align_up(usable_capacity, HUGE_PAGE_2MB) {
+            let (page_len, huge_flag) = match huge_page_size {
+                HugePageSize::TwoMiB => (HUGE_PAGE_2MB, 21u32 << 26),
+                HugePageSize::OneGiB => (HUGE_PAGE_1GB, 30u32 << 26),
+            };
+            if let Some(huge_len) = align_up(usable_capacity, page_len) {
                 // SAFETY: Anonymous private mapping with null address hint; checked against MAP_FAILED.
                 let ptr = unsafe {
                     libc::mmap(
                         ptr::null_mut(),
                         huge_len,
                         libc::PROT_READ | libc::PROT_WRITE,
-                        libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_HUGETLB,
+                        libc::MAP_PRIVATE
+                            | libc::MAP_ANONYMOUS
+                            | libc::MAP_HUGETLB
+                            | huge_flag as i32,
                         -1,
                         0,
                     )
@@ -145,7 +176,7 @@ impl ArenaMemory {
         }
 
         #[cfg(not(target_os = "linux"))]
-        let _ = try_huge_pages;
+        let _ = (try_huge_pages, huge_page_size);
 
         let mapped_len =
             align_up(usable_capacity, page_size).ok_or(MemError::ArithmeticOverflow)?;
@@ -184,6 +215,7 @@ impl ArenaMemory {
     fn os_map(
         usable_capacity: usize,
         _try_huge_pages: bool,
+        _huge_page_size: HugePageSize,
     ) -> Result<(NonNull<u8>, usize, bool), MemError> {
         use std::alloc::{alloc_zeroed, Layout};
 
@@ -291,6 +323,28 @@ impl ArenaMemory {
     #[inline]
     pub fn reset(&mut self) {
         self.offset.set(0);
+    }
+}
+
+/// Pins the current thread to one logical CPU where the host supports Linux affinity APIs.
+pub fn pin_current_thread(core_id: usize) -> Result<(), MemError> {
+    #[cfg(target_os = "linux")]
+    {
+        let mut set = unsafe { core::mem::zeroed::<libc::cpu_set_t>() };
+        unsafe { libc::CPU_ZERO(&mut set) };
+        unsafe { libc::CPU_SET(core_id, &mut set) };
+        let rc = unsafe { libc::sched_setaffinity(0, core::mem::size_of_val(&set), &set) };
+        if rc != 0 {
+            return Err(MemError::OsMappingFailed(
+                std::io::Error::last_os_error().raw_os_error().unwrap_or(-1),
+            ));
+        }
+        Ok(())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = core_id;
+        Err(MemError::OsMappingFailed(-1))
     }
 }
 

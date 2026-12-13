@@ -11,7 +11,9 @@ members = [
     "crates/order_book",
     "crates/packet_ingest",
     "crates/protocol_codecs",
+    "crates/risk_guard",
     "crates/sim_runner",
+    "crates/strategy_abi",
     "crates/ticklock_shared",
     "crates/ticklock_strategies",
     "crates/ticklock_ui",
@@ -30,12 +32,12 @@ core_types = { path = "crates/core_types" }
 cpp_kernels = { path = "crates/cpp_kernels" }
 kernel_bypass = { path = "crates/kernel_bypass" }
 latency_impact = { path = "crates/latency_impact" }
-lob_engine = { path = "crates/lob_engine" }
 matching_sim = { path = "crates/matching_sim" }
 mem_infra = { path = "crates/mem_infra" }
 order_book = { path = "crates/order_book" }
 packet_ingest = { path = "crates/packet_ingest" }
 protocol_codecs = { path = "crates/protocol_codecs" }
+risk_guard = { path = "crates/risk_guard" }
 sim_runner = { path = "crates/sim_runner" }
 ticklock_shared = { path = "crates/ticklock_shared" }
 ticklock_strategies = { path = "crates/ticklock_strategies" }

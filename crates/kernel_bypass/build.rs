@@ -3,7 +3,9 @@ use std::process::Command;
 
 fn main() {
     println!("cargo:rerun-if-changed=csrc/dpdk_shim.c");
+    println!("cargo:rerun-if-changed=csrc/dpdk_stub.c");
     println!("cargo:rerun-if-changed=csrc/efvi_shim.c");
+    println!("cargo:rerun-if-changed=csrc/efvi_stub.c");
     println!("cargo:rerun-if-env-changed=DPDK_INCLUDE_DIR");
     println!("cargo:rerun-if-env-changed=DPDK_LIB_DIR");
     println!("cargo:rerun-if-env-changed=EFVI_INCLUDE_DIR");
@@ -75,16 +77,30 @@ fn build_dpdk_shim() {
         }
     }
 
-    assert!(
-        configured,
-        "DPDK feature enabled, but neither pkg-config (`libdpdk`) nor `DPDK_INCLUDE_DIR` was
-found."
-    );
+    if !configured {
+        println!("cargo:warning=DPDK headers not found; compiling unavailable-device stubs");
+        cc::Build::new()
+            .file("csrc/dpdk_stub.c")
+            .std("c11")
+            .warnings(true)
+            .compile("kb_dpdk_shim");
+        return;
+    }
 
     build.compile("kb_dpdk_shim");
 }
 
 fn build_efvi_shim() {
+    if env::var_os("EFVI_INCLUDE_DIR").is_none() {
+        println!("cargo:warning=ef_vi headers not found; compiling unavailable-device stubs");
+        cc::Build::new()
+            .file("csrc/efvi_stub.c")
+            .std("c11")
+            .warnings(true)
+            .compile("kb_efvi_shim");
+        return;
+    }
+
     let mut build = cc::Build::new();
     build.file("csrc/efvi_shim.c").std("c11").warnings(true);
 

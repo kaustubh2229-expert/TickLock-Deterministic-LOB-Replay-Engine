@@ -116,6 +116,29 @@ fn run_selected_strategy<S, F>(
 
 fn main() {
     let args: Vec<String> = env::args().collect();
+    if args.get(1).map(String::as_str) == Some("diff") {
+        let mut left = None;
+        let mut right = None;
+        let mut i = 2;
+        while i + 1 < args.len() {
+            match args[i].as_str() {
+                "--run-a" => left = Some(PathBuf::from(&args[i + 1])),
+                "--run-b" => right = Some(PathBuf::from(&args[i + 1])),
+                _ => {}
+            }
+            i += 2;
+        }
+        let (Some(left), Some(right)) = (left, right) else {
+            eprintln!("usage: ticklock diff --run-a <file> --run-b <file>");
+            std::process::exit(2);
+        };
+        match sim_runner::diff_runs(&left, &right) {
+            Ok(Some(d)) => println!("diverged at record={} timestamp_ns={} sequence={} left_hash={:016x} right_hash={:016x}", d.record_index, d.timestamp_ns, d.sequence_number, d.left_hash, d.right_hash),
+            Ok(None) => println!("runs are bit-exact"),
+            Err(error) => { eprintln!("diff failed: {error}"); std::process::exit(1); }
+        }
+        return;
+    }
     let mut pcap_path: Option<PathBuf> = None;
     let mut verify_det = false;
     let mut bench_mode = false;

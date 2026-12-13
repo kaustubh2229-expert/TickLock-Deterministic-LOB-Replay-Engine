@@ -110,6 +110,16 @@ mod ffi {
             num_levels: usize,
             out_cum_depth: *mut i64,
         ) -> VwapScanResult;
+        pub fn avx2_scan_levels_and_vwap(
+            levels: *const PriceLevel,
+            num_levels: usize,
+            out_cum_depth: *mut i64,
+        ) -> VwapScanResult;
+        pub fn neon_scan_levels_and_vwap(
+            levels: *const PriceLevel,
+            num_levels: usize,
+            out_cum_depth: *mut i64,
+        ) -> VwapScanResult;
     }
 }
 
@@ -163,6 +173,25 @@ pub fn has_avx512_support() -> bool {
     {
         false
     }
+}
+
+#[inline]
+#[must_use]
+pub fn has_avx2_support() -> bool {
+    #[cfg(all(target_arch = "x86_64", not(target_env = "msvc")))]
+    {
+        std::is_x86_feature_detected!("avx2")
+    }
+    #[cfg(any(not(target_arch = "x86_64"), target_env = "msvc"))]
+    {
+        false
+    }
+}
+
+#[inline]
+#[must_use]
+pub const fn has_neon_support() -> bool {
+    cfg!(target_arch = "aarch64")
 }
 
 /// Bit-exact scalar Rust fallback for sweeping contiguous `PriceLevel` arrays to compute
@@ -253,6 +282,20 @@ pub fn scan_levels_and_vwap(
         // - `levels` is a valid contiguous slice of 64-byte aligned `PriceLevel` matching `lob::PriceLevel`.
         // - `out_ptr` is either null or valid for `levels.len()` `i64` writes (`Qty` is transparent over `i64`).
         unsafe { ffi::avx512_scan_levels_and_vwap(levels.as_ptr(), levels.len(), out_ptr) }
+    } else if has_avx2_support() {
+        let out_ptr = match out_cum_depth {
+            Some(out) => out.as_mut_ptr().cast::<i64>(),
+            None => core::ptr::null_mut(),
+        };
+        // SAFETY: `levels` and optional output are validated slices; AVX2 dispatch is runtime checked.
+        unsafe { ffi::avx2_scan_levels_and_vwap(levels.as_ptr(), levels.len(), out_ptr) }
+    } else if has_neon_support() {
+        let out_ptr = match out_cum_depth {
+            Some(out) => out.as_mut_ptr().cast::<i64>(),
+            None => core::ptr::null_mut(),
+        };
+        // SAFETY: `levels` and optional output are validated slices; AArch64 is NEON-capable.
+        unsafe { ffi::neon_scan_levels_and_vwap(levels.as_ptr(), levels.len(), out_ptr) }
     } else {
         scan_levels_and_vwap_scalar(levels, out_cum_depth)
     }

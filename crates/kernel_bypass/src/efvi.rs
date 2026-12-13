@@ -2,10 +2,10 @@ use crate::ffi_efvi::{self, kb_efvi_ctx, kb_efvi_rx_slot};
 use crate::source::{PacketSource, RawFrame};
 use crate::sys::{rdtscp, TscCalibrator};
 use crate::BypassError;
-use core::ffi::CString;
 use core::ptr::NonNull;
 use core_types::TimestampNs;
 use packet_ingest::LINKTYPE_ETHERNET;
+use std::ffi::CString;
 
 pub const EFVI_MAX_BURST: usize = 64;
 
@@ -146,6 +146,30 @@ impl PacketSource for EfViPollSource {
     #[inline]
     fn is_exhausted(&self) -> bool {
         false
+    }
+}
+
+impl EfViPollSource {
+    /// Submits one registered DMA buffer as an ef_vi TX descriptor.
+    #[inline]
+    pub fn transmit_dma(
+        &mut self,
+        dma_addr: u64,
+        len: u16,
+        request_id: u32,
+    ) -> Result<(), BypassError> {
+        // SAFETY: `dma_addr` is required to belong to the registered ef_vi memory region owned by
+        // this source; the descriptor remains owned by the NIC until its completion event.
+        let rc =
+            unsafe { ffi_efvi::kb_efvi_transmit(self.ctx.as_ptr(), dma_addr, len, request_id) };
+        if rc < 0 {
+            Err(BypassError::EfViError {
+                op: "ef_vi_transmit",
+                code: rc,
+            })
+        } else {
+            Ok(())
+        }
     }
 }
 

@@ -1,16 +1,22 @@
 #![deny(unsafe_op_in_unsafe_fn, clippy::float_arithmetic, clippy::float_cmp)]
 
 pub mod flat_map;
+pub mod microstructure;
 pub mod types;
 
 pub use flat_map::FlatU64Map;
+pub use microstructure::{
+    indicative_auction, AllocationPolicy, AuctionResult, ExecutionConstraint,
+    InstitutionalOrderType, LeadMarketMaker, OrderInstructions, PriceTime, ProRata,
+};
 pub use types::{
     FeeSchedule, FillMode, FillProbabilityBounds, IcebergConfig, LiquidityRole, OrderSubmitOutcome,
     SimConfig, SimError, SimMetrics, StrategyFill, StrategyOrderId, SynthOrderStatus,
     SyntheticOrder, TimeInForce, BPS_DENOM,
 };
 
-use core_types::{Notional, OrderId, Price, Qty, Side, TimestampNs};
+use core::marker::PhantomData;
+use core_types::{OrderId, Price, Qty, Side, TimestampNs};
 use mem_infra::{ArenaMemory, SlabAllocator, SlabIndex};
 use order_book::{FillRecord, LimitOrderBook, NO_INDEX};
 use protocol_codecs::{EventKind, NormalizedEvent};
@@ -129,7 +135,10 @@ const fn proportional_cancel_ahead(cancel_raw: i64, ahead_raw: i64, behind_raw: 
 
 /// Zero-allocation L3 FIFO queue-position simulator tracking synthetic strategy orders
 /// alongside a historical `LimitOrderBook` without mutating historical `OrderId` namespaces.
-pub struct MatchingSimulator<'arena> {
+pub struct MatchingSimulator<'arena, A = PriceTime>
+where
+    A: AllocationPolicy,
+{
     config: SimConfig,
     synth_slab: SlabAllocator<'arena, SyntheticOrder>,
     synth_map: FlatU64Map<'arena, SlabIndex>,
@@ -140,10 +149,14 @@ pub struct MatchingSimulator<'arena> {
     next_synth_seq: u64,
     iceberg_tracker: IcebergTracker,
     metrics: SimMetrics,
+    allocation_policy: PhantomData<A>,
 }
-impl<'arena> MatchingSimulator<'arena> {
+impl<'arena, A: AllocationPolicy> MatchingSimulator<'arena, A> {
     /// Carves all synthetic order slabs and lookup maps from `arena` during `SimPhase::Init`.
-    pub fn new_in(arena: &'arena ArenaMemory, config: SimConfig) -> Result<Self, SimError> {
+    pub fn new_in_with_policy(
+        arena: &'arena ArenaMemory,
+        config: SimConfig,
+    ) -> Result<Self, SimError> {
         let synth_slab = SlabAllocator::new_in(arena, config.max_strategy_orders)?;
         let synth_map = FlatU64Map::new_in(arena, config.max_strategy_orders as usize)?;
         let hist_seq_map = FlatU64Map::new_in(arena, config.max_historical_orders)?;
@@ -159,6 +172,7 @@ impl<'arena> MatchingSimulator<'arena> {
             next_synth_seq: 0,
             iceberg_tracker: IcebergTracker::new(),
             metrics: SimMetrics::default(),
+            allocation_policy: PhantomData,
         })
     }
 
@@ -243,6 +257,85 @@ impl<'arena> MatchingSimulator<'arena> {
         self.submit_limit_order_internal(book, strat_id, side, price, qty, tif, ts, true, fills_out)
     }
 
+    /// Submits an institutional order using the exchange-rule instruction layer. Pegged prices
+    /// are resolved from the immutable historical top of book; FOK and MinQty are rejected before
+    /// any sweep mutates simulator state. The allocation policy remains a compile-time type
+    /// parameter on `MatchingSimulator`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn submit_order_instructions(
+        &mut self,
+        book: &LimitOrderBook<'_>,
+        strat_id: StrategyOrderId,
+        side: Side,
+        price: Price,
+        qty: Qty,
+        instructions: OrderInstructions,
+        ts: TimestampNs,
+        fills_out: &mut [StrategyFill],
+    ) -> Result<OrderSubmitOutcome, SimError> {
+        let resolved_price = match instructions.order_type {
+            InstitutionalOrderType::Limit | InstitutionalOrderType::Iceberg => Some(price),
+            InstitutionalOrderType::PrimaryPeg => match side {
+                Side::Bid => book.best_bid(),
+                Side::Ask => book.best_ask(),
+            },
+            InstitutionalOrderType::MidpointPeg => {
+                book.best_bid().zip(book.best_ask()).map(|(bid, ask)| {
+                    Price::from_raw((bid.raw() as i128 + ask.raw() as i128) as i64 / 2)
+                })
+            }
+            InstitutionalOrderType::MarketPeg => match side {
+                Side::Bid => book.best_ask(),
+                Side::Ask => book.best_bid(),
+            },
+        };
+        let Some(resolved_price) = resolved_price else {
+            return Ok(OrderSubmitOutcome {
+                strat_order_id: strat_id,
+                status: SynthOrderStatus::Canceled,
+                filled_qty: Qty::ZERO,
+                leaves_qty: Qty::ZERO,
+                fill_count: 0,
+                initial_qty_ahead: Qty::ZERO,
+                initial_hidden_ahead: Qty::ZERO,
+            });
+        };
+
+        let available = self.available_cross_qty(book, side, resolved_price);
+        if !OrderInstructions::can_execute(
+            Qty::from_raw(available),
+            qty,
+            instructions.constraint,
+            instructions.min_qty,
+        ) {
+            return Ok(OrderSubmitOutcome {
+                strat_order_id: strat_id,
+                status: SynthOrderStatus::Canceled,
+                filled_qty: Qty::ZERO,
+                leaves_qty: Qty::ZERO,
+                fill_count: 0,
+                initial_qty_ahead: Qty::ZERO,
+                initial_hidden_ahead: Qty::ZERO,
+            });
+        }
+
+        let tif = match instructions.constraint {
+            ExecutionConstraint::Ioc => TimeInForce::Ioc,
+            ExecutionConstraint::Fok => TimeInForce::Fok,
+            ExecutionConstraint::Gtc | ExecutionConstraint::MinQty => TimeInForce::Gtc,
+        };
+        self.submit_limit_order(
+            book,
+            strat_id,
+            side,
+            resolved_price,
+            qty,
+            tif,
+            ts,
+            fills_out,
+        )
+    }
+
     /// Submits a synthetic resting limit order without an exact historical timestamp anchor,
     /// enabling deterministic `i128` proportional `qty_ahead` decay on cancels in `ExactFifo` mode.
     #[allow(clippy::too_many_arguments)]
@@ -300,6 +393,23 @@ impl<'arena> MatchingSimulator<'arena> {
             });
         }
 
+        // FOK must be rejected before the sweep mutates the book or emits fills.
+        // The historical book is the authoritative executable liquidity source here;
+        // synthetic resting liquidity is deliberately not counted as contra liquidity.
+        if tif == TimeInForce::Fok
+            && (!crosses || self.available_cross_qty(book, side, price) < qty.raw())
+        {
+            return Ok(OrderSubmitOutcome {
+                strat_order_id: strat_id,
+                status: SynthOrderStatus::Canceled,
+                filled_qty: Qty::ZERO,
+                leaves_qty: Qty::ZERO,
+                fill_count: 0,
+                initial_qty_ahead: Qty::ZERO,
+                initial_hidden_ahead: Qty::ZERO,
+            });
+        }
+
         let mut filled_raw = 0i64;
         let mut fill_count = 0usize;
 
@@ -330,7 +440,7 @@ impl<'arena> MatchingSimulator<'arena> {
             });
         }
 
-        if tif == TimeInForce::Ioc {
+        if tif == TimeInForce::Ioc || tif == TimeInForce::Fok {
             return Ok(OrderSubmitOutcome {
                 strat_order_id: strat_id,
                 status: SynthOrderStatus::Canceled,
@@ -922,7 +1032,10 @@ impl<'arena> MatchingSimulator<'arena> {
                 }
             }
 
-            let exec_raw = remaining.min(lvl.total_qty.raw());
+            let requested = [Qty::from_raw(remaining)];
+            let mut allocated = [Qty::ZERO];
+            A::allocate(lvl.total_qty, &requested, lvl.total_qty, &mut allocated);
+            let exec_raw = allocated[0].raw();
             if exec_raw <= 0 {
                 continue;
             }
@@ -980,6 +1093,21 @@ impl<'arena> MatchingSimulator<'arena> {
             Ok(pos) => levels[pos].total_qty.raw(),
             Err(_) => 0,
         }
+    }
+
+    #[inline]
+    fn available_cross_qty(&self, book: &LimitOrderBook<'_>, side: Side, limit: Price) -> i64 {
+        let levels = match side {
+            Side::Bid => book.ask_levels(),
+            Side::Ask => book.bid_levels(),
+        };
+        levels
+            .iter()
+            .take_while(|level| match side {
+                Side::Bid => level.price <= limit,
+                Side::Ask => level.price >= limit,
+            })
+            .fold(0i64, |sum, level| sum.saturating_add(level.total_qty.raw()))
     }
 
     fn sum_resting_synth_qty_and_add_behind(
@@ -1401,5 +1529,12 @@ impl<'arena> MatchingSimulator<'arena> {
 
         assert_eq!(prev, self.active_tail);
         assert_eq!(count, self.synth_slab.len());
+    }
+}
+
+impl<'arena> MatchingSimulator<'arena, PriceTime> {
+    /// Constructs the default strict price-time simulator.
+    pub fn new_in(arena: &'arena ArenaMemory, config: SimConfig) -> Result<Self, SimError> {
+        Self::new_in_with_policy(arena, config)
     }
 }

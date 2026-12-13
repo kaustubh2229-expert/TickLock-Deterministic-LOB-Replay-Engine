@@ -39,6 +39,12 @@ extern "C" {
     ) -> u32;
 
     pub fn kb_efvi_repost_rx_bulk(ctx: *mut kb_efvi_ctx, slots: *const kb_efvi_rx_slot, count: u32);
+    pub fn kb_efvi_transmit(
+        ctx: *mut kb_efvi_ctx,
+        dma_addr: u64,
+        len: u16,
+        request_id: u32,
+    ) -> c_int;
 
     pub fn kb_efvi_close(ctx: *mut kb_efvi_ctx);
 }

@@ -1,10 +1,10 @@
+#[cfg(not(feature = "loom"))]
 use crate::CACHE_LINE_SIZE;
 use core::cell::Cell;
 use core::marker::PhantomData;
 use core::mem::{needs_drop, MaybeUninit};
 use core::ptr::{self, NonNull};
 
-#[cfg(not(feature = "loom"))]
 use crate::{ArenaMemory, MemError};
 
 #[cfg(not(feature = "loom"))]
@@ -287,9 +287,13 @@ pub struct SpscRingBuffer<T, const N: usize> {
     ring: AlignedSlots<T, N>,
 }
 
-// SAFETY: Ownership of the entire ring buffer can be transferred between threads if `T: Send`.
-// `SpscRingBuffer` is intentionally `!Sync`; cross-thread access must go through `split()` or
-// `split_owned()`, which statically enforce single-producer / single-consumer invariants. unsafe impl<T: Send, const N: usize> Send for SpscRingBuffer<T, N> {}
+// SAFETY: The ring's only cross-thread mutation is through the producer/consumer endpoints,
+// whose atomic cursors and unique endpoint types enforce the SPSC ownership invariant.
+unsafe impl<T: Send, const N: usize> Send for SpscRingBuffer<T, N> {}
+// SAFETY: Shared access to the backing ring is safe because producer and consumer slots are
+// disjoint and synchronized by the acquire/release cursors; no direct mutable API is exposed on
+// `&SpscRingBuffer`.
+unsafe impl<T: Send, const N: usize> Sync for SpscRingBuffer<T, N> {}
 
 impl<T, const N: usize> SpscRingBuffer<T, N> {
     const ASSERT_POWER_OF_TWO: () = {
@@ -335,6 +339,14 @@ two"
             ptr::addr_of_mut!((*base).consumer).write(ConsumerCursor::new());
             Ok(&mut *base)
         }
+    }
+
+    /// Loom uses its own atomic and cell implementations, so arena placement is not available in
+    /// model-checking builds. This compatibility constructor keeps dependent crates buildable;
+    /// production builds always use the arena-backed implementation above.
+    #[cfg(feature = "loom")]
+    pub fn new_in<'arena>(_arena: &'arena ArenaMemory) -> Result<&'arena mut Self, MemError> {
+        Ok(Box::leak(Box::new(Self::new())))
     }
 
     /// Splits a mutable reference into a unique `(SpscProducer, SpscConsumer)` pair.

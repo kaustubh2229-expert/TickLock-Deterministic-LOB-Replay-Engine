@@ -39,6 +39,8 @@ pub enum TimeInForce {
     Gtc = 0,
     Ioc = 1,
     PostOnly = 2,
+    /// Fill the complete quantity immediately or cancel without resting.
+    Fok = 3,
 }
 
 /// Queue-advancement and fill-probability bound mode.

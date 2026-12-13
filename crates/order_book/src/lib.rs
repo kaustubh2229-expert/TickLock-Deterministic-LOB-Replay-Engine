@@ -1,4 +1,5 @@
 #![deny(unsafe_op_in_unsafe_fn, clippy::float_arithmetic, clippy::float_cmp)]
+#![allow(clippy::doc_overindented_list_items)]
 
 pub mod order_map;
 

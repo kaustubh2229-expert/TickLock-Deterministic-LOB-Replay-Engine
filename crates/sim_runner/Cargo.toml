@@ -3,6 +3,11 @@ name = "sim_runner"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+autobins = false
+
+[features]
+default = []
+parquet = ["dep:parquet"]
 
 [dependencies]
 core_types.workspace = true
@@ -14,6 +19,8 @@ order_book.workspace = true
 matching_sim.workspace = true
 latency_impact.workspace = true
 kernel_bypass.workspace = true
+risk_guard.workspace = true
+parquet = { version = "53", optional = true, default-features = false, features = ["flate2"] }
 
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }
@@ -21,3 +28,7 @@ criterion = { version = "0.5", features = ["html_reports"] }
 [[bench]]
 name = "replay_criterion"
 harness = false
+
+[[bin]]
+name = "ticklock"
+path = "src/main.rs"

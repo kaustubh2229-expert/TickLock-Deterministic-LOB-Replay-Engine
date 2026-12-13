@@ -2,10 +2,11 @@ use crate::ffi_dpdk::{self, rte_mbuf, rte_mempool, rte_ring};
 use crate::source::{PacketSource, RawFrame};
 use crate::sys::{rdtscp, TscCalibrator};
 use crate::BypassError;
-use core::ffi::{c_void, CString};
+use core::ffi::c_void;
 use core::marker::PhantomData;
 use core::ptr::NonNull;
 use packet_ingest::LINKTYPE_ETHERNET;
+use std::ffi::CString;
 
 /// Maximum RX burst drained per `rte_eth_rx_burst` call (fits cleanly in L1D stack memory).
 pub const DPDK_MAX_BURST: usize = 64;
@@ -248,6 +249,26 @@ impl PacketSource for DpdkPollSource {
     #[inline]
     fn is_exhausted(&self) -> bool {
         false
+    }
+}
+
+impl DpdkPollSource {
+    /// Submits already-allocated mbufs directly to the NIC TX descriptor ring.
+    #[inline]
+    pub fn tx_burst(&mut self, packets: &mut [*mut rte_mbuf]) -> usize {
+        if packets.is_empty() {
+            return 0;
+        }
+        // SAFETY: The caller owns valid TX-ready mbufs from a configured mempool; DPDK consumes
+        // at most the returned count and the unsent suffix remains caller-owned.
+        unsafe {
+            ffi_dpdk::kb_rte_eth_tx_burst(
+                self.port_id,
+                self.queue_id,
+                packets.as_mut_ptr(),
+                packets.len() as u16,
+            ) as usize
+        }
     }
 }
 

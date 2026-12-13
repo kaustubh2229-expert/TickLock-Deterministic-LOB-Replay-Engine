@@ -289,6 +289,11 @@ desc",
     assert_eq!(engine.stats().skipped_non_udp, 1);
     assert_eq!(engine.stats().seq_gap_events, 2);
     assert_eq!(engine.stats().seq_dropped_packets, 5); // 2 + 3
+    assert!(engine.recovery().book_is_stale());
+    assert_eq!(
+        engine.request_retransmission().unwrap().first_missing,
+        SequenceNum(3)
+    );
 
     // Verify microsecond -> nanosecond conversion, zero-copy payload, and flags.
     assert_eq!(
@@ -352,6 +357,20 @@ packet",
     assert_eq!(desc.src_ip, u32::from_be_bytes([192, 168, 1, 10]));
     assert_eq!(desc.dst_port, 6000);
     assert_eq!(desc.payload_slice(mmap_be.as_bytes()).unwrap(), &payload);
+
+    let mut aligned = PacketIngestEngine::from_mmap(&mmap_be).expect("aligned cursor");
+    aligned.observe_clock_pair(
+        TimestampNs(1_700_000_002_123_456_789),
+        TimestampNs(1_700_000_002_123_457_000),
+    );
+    let normalized = aligned
+        .next_aligned_descriptor()
+        .expect("aligned descriptor")
+        .expect("one aligned packet");
+    assert_eq!(
+        normalized.capture_ts,
+        TimestampNs(1_700_000_002_123_457_000)
+    );
 
     drop(mmap_be);
     let _ = fs::remove_file(&path_be);

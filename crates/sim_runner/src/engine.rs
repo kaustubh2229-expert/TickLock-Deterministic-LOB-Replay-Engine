@@ -12,11 +12,16 @@ use latency_impact::{
     AlmgrenChrissConfig, DualLegLatencyModel, EventScheduler, GatewayEventOutcome, LatencyGateway,
     LatencyProfile,
 };
-use matching_sim::{MatchingSimulator, SimConfig, StrategyFill};
-use mem_infra::{enter_running_scope, snapshot_stats, ArenaConfig, ArenaMemory, SpscRingBuffer};
+use matching_sim::{
+    MatchingSimulator, OrderSubmitOutcome, SimConfig, StrategyFill, SynthOrderStatus,
+};
+use mem_infra::{
+    enter_running_scope, snapshot_stats, ArenaConfig, ArenaMemory, HugePageSize, SpscRingBuffer,
+};
 use order_book::{LimitOrderBook, OrderBookConfig};
 use packet_ingest::{MmapCapture, PacketDescriptor};
 use protocol_codecs::{decode_itch_message, EventKind, NormalizedEvent, StockLocateTable};
+use risk_guard::{OrderIntent, RiskGuard, RiskLimits};
 use std::path::Path;
 
 pub const INBOUND_RING_CAP: usize = 1024;
@@ -39,6 +44,10 @@ pub struct ReplayConfig {
     pub record_histograms: bool,
     pub enforce_zero_alloc: bool,
     pub pin_core: Option<usize>,
+    pub try_huge_pages: bool,
+    pub huge_page_size: HugePageSize,
+    pub risk_limits: RiskLimits,
+    pub kill_switch_on_risk_breach: bool,
 }
 
 impl Default for ReplayConfig {
@@ -57,6 +66,10 @@ impl Default for ReplayConfig {
             record_histograms: true,
             enforce_zero_alloc: true,
             pin_core: None,
+            try_huge_pages: true,
+            huge_page_size: HugePageSize::TwoMiB,
+            risk_limits: RiskLimits::default(),
+            kill_switch_on_risk_breach: false,
         }
     }
 }
@@ -152,7 +165,10 @@ pub fn run_pcap_replay<S: ExecutionStrategy>(
         + ring_out_bytes
         + 65_536;
 
-    let arena = ArenaMemory::new(ArenaConfig::new(total_arena_bytes)).map_err(|e| {
+    let mut arena_config = ArenaConfig::new(total_arena_bytes);
+    arena_config.try_huge_pages = cfg.try_huge_pages;
+    arena_config.huge_page_size = cfg.huge_page_size;
+    let arena = ArenaMemory::new(arena_config).map_err(|e| {
         RunnerError::Message(format!(
             "arena init failed:
 {e:?}"
@@ -266,6 +282,9 @@ failed: {e:?}"
     let mut active_fills = [StrategyFill::default(); 32];
 
     let mut ledger = PositionLedger::new();
+    let mut risk = RiskGuard::<OUTBOUND_RING_CAP>::new(cfg.risk_limits);
+    let mut kill_switch_sent = false;
+    let mut kill_cancel_ids = [0u64; OUTBOUND_RING_CAP];
     let mut fills_hasher = Sha256::new();
     let mut event_log_hasher = Sha256::new();
 
@@ -374,6 +393,12 @@ failed: {e:?}"
                 // Stage 4: ExecutionStrategy Evaluation (Passive Fills + L1/L2/L3 Book View -> Outbound SPSC)
                 let p_n = passive_count.min(passive_fills.len());
                 for fill in &passive_fills[..p_n] {
+                    risk.record_fill_for_order(
+                        fill.strat_order_id.0,
+                        fill.side,
+                        fill.exec_qty,
+                        fill.is_complete != 0,
+                    );
                     ledger.on_fill(fill);
                     hash_strategy_fill(fill, &mut fills_hasher);
                     strategy.on_fill(fill, &mut out_prod);
@@ -402,24 +427,79 @@ failed: {e:?}"
                 for act in &action_batch[..n_acts] {
                     match act.kind {
                         StrategyActionKind::SubmitLimit => {
-                            let _ = gateway.enqueue_limit_order(
-                                act.strategy_ts,
-                                act.strat_order_id,
-                                act.side,
-                                act.price,
-                                act.qty,
-                                act.tif,
-                            );
+                            let decision = risk.check_and_register(OrderIntent {
+                                timestamp: act.strategy_ts,
+                                order_id: act.strat_order_id.0,
+                                price: act.price,
+                                qty: act.qty,
+                                side: act.side,
+                                symbol_id: act.symbol_id.0,
+                            });
+                            if decision.accepted {
+                                let _ = gateway.enqueue_limit_order(
+                                    act.strategy_ts,
+                                    act.strat_order_id,
+                                    act.side,
+                                    act.price,
+                                    act.qty,
+                                    act.tif,
+                                );
+                            } else {
+                                strategy.on_order_result(
+                                    &OrderSubmitOutcome {
+                                        strat_order_id: act.strat_order_id,
+                                        status: SynthOrderStatus::Rejected,
+                                        filled_qty: Qty::ZERO,
+                                        leaves_qty: Qty::ZERO,
+                                        fill_count: 0,
+                                        initial_qty_ahead: Qty::ZERO,
+                                        initial_hidden_ahead: Qty::ZERO,
+                                    },
+                                    act.strategy_ts,
+                                    &mut out_prod,
+                                );
+                                if cfg.kill_switch_on_risk_breach {
+                                    risk.trip_kill_switch();
+                                }
+                            }
                         }
                         StrategyActionKind::SubmitMarket => {
-                            let _ = gateway.enqueue_market_order(
-                                act.strategy_ts,
-                                act.strat_order_id,
-                                act.side,
-                                act.qty,
-                            );
+                            let decision = risk.check_and_register(OrderIntent {
+                                timestamp: act.strategy_ts,
+                                order_id: act.strat_order_id.0,
+                                price: Price::ZERO,
+                                qty: act.qty,
+                                side: act.side,
+                                symbol_id: act.symbol_id.0,
+                            });
+                            if decision.accepted {
+                                let _ = gateway.enqueue_market_order(
+                                    act.strategy_ts,
+                                    act.strat_order_id,
+                                    act.side,
+                                    act.qty,
+                                );
+                            } else {
+                                strategy.on_order_result(
+                                    &OrderSubmitOutcome {
+                                        strat_order_id: act.strat_order_id,
+                                        status: SynthOrderStatus::Rejected,
+                                        filled_qty: Qty::ZERO,
+                                        leaves_qty: Qty::ZERO,
+                                        fill_count: 0,
+                                        initial_qty_ahead: Qty::ZERO,
+                                        initial_hidden_ahead: Qty::ZERO,
+                                    },
+                                    act.strategy_ts,
+                                    &mut out_prod,
+                                );
+                                if cfg.kill_switch_on_risk_breach {
+                                    risk.trip_kill_switch();
+                                }
+                            }
                         }
                         StrategyActionKind::Cancel => {
+                            risk.cancel_order(act.strat_order_id.0);
                             let _ = gateway.enqueue_cancel(act.strategy_ts, act.strat_order_id);
                         }
                         StrategyActionKind::Modify => {
@@ -432,6 +512,16 @@ failed: {e:?}"
                         }
                         StrategyActionKind::NoOp => {}
                     }
+                }
+
+                if risk.is_killed() && !kill_switch_sent {
+                    let count = risk.resting_order_ids(&mut kill_cancel_ids);
+                    for &order_id in &kill_cancel_ids[..count] {
+                        let _ = gateway
+                            .enqueue_cancel(last_ts, matching_sim::StrategyOrderId(order_id));
+                        risk.cancel_order(order_id);
+                    }
+                    kill_switch_sent = true;
                 }
 
                 let drained = gateway
@@ -448,6 +538,12 @@ failed: {e:?}"
                                 ..
                             } = outcome
                             {
+                                if matches!(
+                                    submit_outcome.status,
+                                    SynthOrderStatus::Filled | SynthOrderStatus::Canceled
+                                ) {
+                                    risk.cancel_order(submit_outcome.strat_order_id.0);
+                                }
                                 strategy.on_order_result(
                                     &submit_outcome,
                                     arrival_ts,
@@ -465,6 +561,12 @@ failed: {e:?}"
                                 );
                             }
                             for f in fills {
+                                risk.record_fill_for_order(
+                                    f.strat_order_id.0,
+                                    f.side,
+                                    f.exec_qty,
+                                    f.is_complete != 0,
+                                );
                                 ledger.on_fill(f);
                                 hash_strategy_fill(f, &mut fills_hasher);
                                 strategy.on_fill(f, &mut out_prod);
@@ -528,6 +630,7 @@ drain error: {e:?}"
                     strategy.on_cancel_accepted(strat_order_id, arrival_ts, &mut out_prod);
                 }
                 for f in fills {
+                    risk.record_fill(f.side, f.exec_qty);
                     ledger.on_fill(f);
                     hash_strategy_fill(f, &mut fills_hasher);
                     strategy.on_fill(f, &mut out_prod);

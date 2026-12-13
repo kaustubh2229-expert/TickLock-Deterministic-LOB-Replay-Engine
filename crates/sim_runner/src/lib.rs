@@ -1,15 +1,23 @@
 pub mod accounting;
+pub mod diff;
 pub mod engine;
+pub mod execution;
 pub mod histogram;
 pub mod obim;
 pub mod pcap_gen;
 pub mod sha256;
 pub mod strategy;
+pub mod telemetry;
 
 pub use accounting::PositionLedger;
+pub use diff::{diff_runs, Divergence, ReplayRecord};
 pub use engine::{
     run_pcap_replay, verify_bit_exact_determinism, DeterminismDigests, ReplayConfig, ReplayReport,
     RunnerError, INBOUND_RING_CAP, OUTBOUND_RING_CAP,
+};
+pub use execution::{
+    strategy_action_to_ouch, ExecutionMode, ExecutionSink, LiveNicTxSink, NicTxTransport,
+    SimulatedExchangeSink, SinkError,
 };
 pub use histogram::{HdrHistogramFixed, LatencySummary, StageHistograms, StageSummaries};
 pub use obim::{top_levels_imbalance_bps, ObimConfig, ObimExitPolicy, OrderBookImbalanceMomentum};

@@ -1,5 +1,6 @@
 #![no_std]
 #![deny(unsafe_op_in_unsafe_fn, clippy::float_arithmetic, clippy::float_cmp)]
+#![allow(clippy::needless_range_loop)]
 
 pub mod fast;
 pub mod itch;

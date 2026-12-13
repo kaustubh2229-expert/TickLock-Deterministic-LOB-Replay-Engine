@@ -1,3 +1,5 @@
+#![allow(clippy::result_unit_err)]
+
 use core::marker::PhantomData;
 use core::mem::size_of;
 use core::ptr::NonNull;

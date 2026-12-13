@@ -8,6 +8,7 @@ pub mod efvi;
 pub mod ffi_dpdk;
 #[cfg(feature = "ef_vi")]
 pub mod ffi_efvi;
+pub mod session;
 pub mod source;
 pub mod sys;
 
@@ -15,6 +16,7 @@ pub mod sys;
 pub use dpdk::{init_dpdk_eal, DpdkConfig, DpdkPollSource, DpdkRing, DPDK_MAX_BURST};
 #[cfg(feature = "ef_vi")]
 pub use efvi::{EfViConfig, EfViPollSource, EFVI_MAX_BURST};
+pub use session::{SessionAction, SessionConfig, SessionMachine, SessionState};
 pub use source::{BypassIngestRunner, MmapPcapSource, PacketSource, RawFrame, StaticPacketSource};
 pub use sys::{
     core_numa_node, cpulist_contains, current_cpu_id, nic_numa_node, pin_current_thread_to_core,

@@ -80,6 +80,14 @@ uint16_t kb_rte_eth_rx_burst(
    return rte_eth_rx_burst(port_id, queue_id, rx_pkts, nb_pkts);
 }
 
+uint16_t kb_rte_eth_tx_burst(
+   uint16_t port_id,
+   uint16_t queue_id,
+   struct rte_mbuf **tx_pkts,
+   uint16_t nb_pkts) {
+   return rte_eth_tx_burst(port_id, queue_id, tx_pkts, nb_pkts);
+}
+
 const uint8_t *kb_rte_pktmbuf_mtod(const struct rte_mbuf *m) {
   return rte_pktmbuf_mtod(m, const uint8_t *);
 }

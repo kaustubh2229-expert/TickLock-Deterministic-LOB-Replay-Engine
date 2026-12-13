@@ -85,16 +85,11 @@ impl TimestampNs {
 
 /// Order book side with stable 1-byte FFI representation.
 #[repr(u8)]
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Side {
+    #[default]
     Bid = 0,
     Ask = 1,
-}
-
-impl Default for Side {
-    fn default() -> Self {
-        Self::Bid
-    }
 }
 
 impl Side {
