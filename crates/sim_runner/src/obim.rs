@@ -381,10 +381,9 @@ impl ExecutionStrategy for OrderBookImbalanceMomentum {
         };
 
         if self.net_position_raw != 0 {
-            if self.threshold_exit(imbalance_bps) || self.stop_or_take(view) {
-                self.cancel_entry(view.ts, out);
-                self.submit_exit(view, out);
-            } else if (self.net_position_raw > 0 && imbalance_bps < 0)
+            if self.threshold_exit(imbalance_bps)
+                || self.stop_or_take(view)
+                || (self.net_position_raw > 0 && imbalance_bps < 0)
                 || (self.net_position_raw < 0 && imbalance_bps > 0)
             {
                 self.cancel_entry(view.ts, out);
@@ -706,8 +705,10 @@ mod tests {
         let arena = ArenaMemory::new(ArenaConfig::new(64 * 1024)).unwrap();
         let ring = SpscRingBuffer::<StrategyAction, 8>::new_in(&arena).unwrap();
         let (mut producer, mut consumer) = ring.split();
-        let mut cfg = ObimConfig::default();
-        cfg.exit_policy = ObimExitPolicy::Ioc;
+        let cfg = ObimConfig {
+            exit_policy: ObimExitPolicy::Ioc,
+            ..ObimConfig::default()
+        };
         let mut strategy = OrderBookImbalanceMomentum::new(cfg);
 
         with_view(

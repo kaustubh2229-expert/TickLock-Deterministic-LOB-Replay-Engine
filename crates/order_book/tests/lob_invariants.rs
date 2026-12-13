@@ -136,9 +136,9 @@ fn supports_100k_plus_active_orders_and_simd_vwap_parity() {
         let is_bid = (i & 1) == 0;
         let offset_ticks = ((i / 2) % 256) as i64;
         let (side, price_raw) = if is_bid {
-            (Side::Bid, 499_99_000_000 - offset_ticks * 1_000_000)
+            (Side::Bid, 49_999_000_000 - offset_ticks * 1_000_000)
         } else {
-            (Side::Ask, 500_01_000_000 + offset_ticks * 1_000_000)
+            (Side::Ask, 50_001_000_000 + offset_ticks * 1_000_000)
         };
         let qty = Qty::from_raw((((i % 50) + 1) as i64) * SCALE_FACTOR);
         book.add_limit_order(

@@ -2,7 +2,6 @@
 /target/
 /crates/sim_runner/target/
 source-extraction.txt
-ticklock-data
 
 # Local Cargo configuration and registry credentials
 .cargo/config.local.toml

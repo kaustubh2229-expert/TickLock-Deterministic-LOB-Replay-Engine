@@ -16,8 +16,6 @@ members = [
     "crates/strategy_abi",
     "crates/ticklock_shared",
     "crates/ticklock_strategies",
-    "crates/ticklock_ui",
-    "crates/ticklock_server",
 ]
 
 [workspace.package]
@@ -27,7 +25,6 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
-uuid = { version = "1", features = ["v4", "serde"] }
 core_types = { path = "crates/core_types" }
 cpp_kernels = { path = "crates/cpp_kernels" }
 kernel_bypass = { path = "crates/kernel_bypass" }
@@ -40,8 +37,6 @@ protocol_codecs = { path = "crates/protocol_codecs" }
 risk_guard = { path = "crates/risk_guard" }
 sim_runner = { path = "crates/sim_runner" }
 ticklock_shared = { path = "crates/ticklock_shared" }
-ticklock_strategies = { path = "crates/ticklock_strategies" }
-ticklock_ui = { path = "crates/ticklock_ui" }
 
 [profile.release]
 opt-level = 3

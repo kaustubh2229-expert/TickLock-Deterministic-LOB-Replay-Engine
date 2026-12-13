@@ -4,7 +4,7 @@ pub mod flat_map;
 pub mod microstructure;
 pub mod types;
 
-pub use flat_map::FlatU64Map;
+pub use flat_map::{FlatMapInsertError, FlatU64Map};
 pub use microstructure::{
     indicative_auction, AllocationPolicy, AuctionResult, ExecutionConstraint,
     InstitutionalOrderType, LeadMarketMaker, OrderInstructions, PriceTime, ProRata,
@@ -27,7 +27,6 @@ const ICEBERG_RING_CAP: usize = 32;
 struct DepletionEvent {
     price: Price,
     ts: TimestampNs,
-    exec_qty: Qty,
     side: u8,
     valid: u8,
 }
@@ -51,7 +50,6 @@ impl IcebergTracker {
             ring: [DepletionEvent {
                 price: Price::ZERO,
                 ts: TimestampNs::ZERO,
-                exec_qty: Qty::ZERO,
                 side: 0,
                 valid: 0,
             }; ICEBERG_RING_CAP],
@@ -60,11 +58,10 @@ impl IcebergTracker {
     }
 
     #[inline]
-    fn record_full_execution(&mut self, side: Side, price: Price, ts: TimestampNs, exec_qty: Qty) {
+    fn record_full_execution(&mut self, side: Side, price: Price, ts: TimestampNs) {
         self.ring[self.cursor] = DepletionEvent {
             price,
             ts,
-            exec_qty,
             side: side as u8,
             valid: 1,
         };
@@ -506,7 +503,7 @@ impl<'arena, A: AllocationPolicy> MatchingSimulator<'arena, A> {
                 let _ = self.synth_slab.free(slot_idx);
                 return Err(SimError::DuplicateStrategyOrderId(strat_id));
             }
-            Err(()) => {
+            Err(FlatMapInsertError::Capacity) => {
                 let _ = self.synth_slab.free(slot_idx);
                 return Err(SimError::StrategyCapacityExceeded);
             }
@@ -653,7 +650,7 @@ impl<'arena, A: AllocationPolicy> MatchingSimulator<'arena, A> {
             if f.resting_fully_filled != 0 {
                 let _ = self.hist_seq_map.remove(f.resting_order_id.0);
                 self.iceberg_tracker
-                    .record_full_execution(opp_side, f.exec_price, ts, f.exec_qty);
+                    .record_full_execution(opp_side, f.exec_price, ts);
             }
             let fill_start = synth_fill_count.min(fills_out.len());
             synth_fill_count += self.apply_lit_execution_at_level(
@@ -671,7 +668,7 @@ impl<'arena, A: AllocationPolicy> MatchingSimulator<'arena, A> {
             let seq = self.next_hist_seq;
             self.hist_seq_map
                 .insert(hist_order_id.0, seq)
-                .map_err(|()| SimError::HistoricalSeqCapacityExceeded)?;
+                .map_err(|_| SimError::HistoricalSeqCapacityExceeded)?;
 
             let is_iceberg = self.iceberg_tracker.match_replenishment(
                 side,
@@ -772,7 +769,7 @@ impl<'arena, A: AllocationPolicy> MatchingSimulator<'arena, A> {
         if res.removed_order {
             let _ = self.hist_seq_map.remove(hist_order_id.0);
             self.iceberg_tracker
-                .record_full_execution(node.side, node.price, ts, res.reduced_qty);
+                .record_full_execution(node.side, node.price, ts);
         }
 
         let effective_price = exec_price_override.unwrap_or(node.price);
@@ -999,6 +996,9 @@ impl<'arena, A: AllocationPolicy> MatchingSimulator<'arena, A> {
     // Internal Queue & Fill Mechanics
     // ======================================================================== =
 
+    // The fixed argument list keeps the matching hot path allocation-free and avoids constructing
+    // a short-lived context object for each sweep.
+    #[allow(clippy::too_many_arguments)]
     fn sweep_opposing_book(
         &mut self,
         book: &LimitOrderBook<'_>,

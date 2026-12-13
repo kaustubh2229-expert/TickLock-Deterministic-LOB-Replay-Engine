@@ -110,6 +110,11 @@ impl<const N: usize> IntentRing<N> {
             .wrapping_sub(self.read.load(Ordering::Acquire))
             .min(N)
     }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
 }
 
 impl<const N: usize> Default for IntentRing<N> {

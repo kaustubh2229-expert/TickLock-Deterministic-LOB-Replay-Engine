@@ -49,6 +49,23 @@ state_hash)` and reports the first divergence. Latency reports must record CPU m
 kernel, NIC, queue/core pinning, compiler version, and feature set alongside p50/p99/p99.9 ns.
 Do not copy benchmark numbers between machines or claim a production SLA from the simulator alone.
 
+## Headless CLI workflows
+
+The primary executable is the offline `ticklock` binary:
+
+```powershell
+cargo run -p sim_runner --bin ticklock --release -- --events 1000000
+cargo run -p sim_runner --bin ticklock --release -- --strategy obim --events 1000000
+cargo run -p sim_runner --bin ticklock --release -- --verify-determinism --events 1000000
+cargo run -p sim_runner --bin ticklock --release -- --strategy obim --verify-determinism --events 1000000
+cargo run -p sim_runner --bin ticklock --release -- --bench --events 1000000
+cargo run -p sim_runner --bin ticklock --release -- --pcap sample.pcap --strategy obim
+```
+
+The same engine is available as Rust libraries. `strategy_abi` provides the stable external
+strategy boundary and optional PyO3/maturin research bindings; `sim_runner` exports structured
+telemetry and optional Parquet without persistent application state.
+
 ## Safety boundaries
 
 Native bypass code is Linux/driver dependent and must be reviewed before privileged setup.
@@ -57,5 +74,5 @@ unavailable-device stubs; those stubs return a deterministic unsupported-device 
 claim that packets were transmitted. A configured Linux build selects the real zero-copy rings.
 External strategy plugins receive only versioned `#[repr(C)]` records and synchronous callbacks;
 `strategy_abi::IntentRing` is the bounded SPSC order-intent handoff, while the PyO3
-`PythonL2View` exposes read-only memoryviews over caller-owned L2 arrays.
-they must not retain borrowed book pointers or call back after the callback returns.
+`PythonL2View` exposes read-only memoryviews over caller-owned L2 arrays. Plugins must not retain
+borrowed book pointers or call back after the callback returns.

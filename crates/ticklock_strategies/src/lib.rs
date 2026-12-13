@@ -1,4 +1,4 @@
-use core_types::{Price, Qty, Side, SymbolId, TimestampNs};
+use core_types::{Qty, Side, TimestampNs};
 use matching_sim::{OrderSubmitOutcome, StrategyFill, StrategyOrderId, TimeInForce};
 use mem_infra::SpscProducer;
 use protocol_codecs::NormalizedEvent;
@@ -52,37 +52,41 @@ pub fn build(def: &StrategyDefinition) -> Result<ConcreteStrategy, String> {
 
 fn obim(def: &StrategyDefinition) -> Result<OrderBookImbalanceMomentum, String> {
     let p = &def.parameters;
-    let mut c = ObimConfig::default();
-    c.depth_levels = p.get("depth").and_then(|v| v.as_u64()).unwrap_or(5) as usize;
-    c.entry_threshold_bps = p
-        .get("entry_imbalance_bps")
-        .and_then(|v| v.as_i64())
-        .unwrap_or(3500) as i32;
-    c.exit_threshold_bps = p
-        .get("exit_imbalance_bps")
-        .and_then(|v| v.as_i64())
-        .unwrap_or(1000) as i32;
-    c.order_qty = Qty::from_whole(p.get("order_qty").and_then(|v| v.as_i64()).unwrap_or(5))
+    let order_qty = Qty::from_whole(p.get("order_qty").and_then(|v| v.as_i64()).unwrap_or(5))
         .ok_or_else(|| "order_qty overflow".to_string())?;
-    c.max_abs_position = Qty::from_whole(def.risk.max_position)
+    let max_abs_position = Qty::from_whole(def.risk.max_position)
         .ok_or_else(|| "max_position overflow".to_string())?;
-    c.max_entry_spread_ticks = p
-        .get("max_spread_ticks")
-        .and_then(|v| v.as_i64())
-        .unwrap_or(3);
-    c.stop_loss_ticks = p
-        .get("stop_loss_ticks")
-        .and_then(|v| v.as_i64())
-        .unwrap_or(5);
-    c.take_profit_ticks = p
-        .get("take_profit_ticks")
-        .and_then(|v| v.as_i64())
-        .unwrap_or(8);
-    c.cooldown_ns = def.risk.cooldown_ns;
-    c.exit_policy = if p.get("exit_policy").and_then(|v| v.as_str()) == Some("ioc") {
-        ObimExitPolicy::Ioc
-    } else {
-        ObimExitPolicy::PassiveLimit
+    let c = ObimConfig {
+        depth_levels: p.get("depth").and_then(|v| v.as_u64()).unwrap_or(5) as usize,
+        entry_threshold_bps: p
+            .get("entry_imbalance_bps")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(3500) as i32,
+        exit_threshold_bps: p
+            .get("exit_imbalance_bps")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(1000) as i32,
+        order_qty,
+        max_abs_position,
+        max_entry_spread_ticks: p
+            .get("max_spread_ticks")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(3),
+        stop_loss_ticks: p
+            .get("stop_loss_ticks")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(5),
+        take_profit_ticks: p
+            .get("take_profit_ticks")
+            .and_then(|v| v.as_i64())
+            .unwrap_or(8),
+        cooldown_ns: def.risk.cooldown_ns,
+        exit_policy: if p.get("exit_policy").and_then(|v| v.as_str()) == Some("ioc") {
+            ObimExitPolicy::Ioc
+        } else {
+            ObimExitPolicy::PassiveLimit
+        },
+        ..ObimConfig::default()
     };
     Ok(OrderBookImbalanceMomentum::new(c))
 }

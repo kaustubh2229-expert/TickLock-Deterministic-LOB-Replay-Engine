@@ -22,11 +22,15 @@ const fn hash_u64(key: u64) -> usize {
 /// Fixed-capacity Robin Hood hash map carved from `ArenaMemory` with backward-shift deletion.
 pub struct FlatU64Map<'arena, V: Copy + Default> {
     slots: NonNull<Entry<V>>,
-    capacity: usize,
     mask: usize,
     len: usize,
     max_load: usize,
     _marker: PhantomData<&'arena mut [Entry<V>]>,
+}
+
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum FlatMapInsertError {
+    Capacity,
 }
 
 // SAFETY: Exclusively owns its arena slice for `'arena`. unsafe impl<V: Copy + Default + Send> Send for FlatU64Map<'_, V> {}
@@ -57,7 +61,6 @@ impl<'arena, V: Copy + Default> FlatU64Map<'arena, V> {
         let slots = arena.alloc_zeroed_array::<Entry<V>, CACHE_LINE_SIZE>(capacity)?;
         Ok(Self {
             slots,
-            capacity,
             mask: capacity - 1,
             len: 0,
             max_load: max_entries,
@@ -98,11 +101,11 @@ impl<'arena, V: Copy + Default> FlatU64Map<'arena, V> {
     }
 
     /// Inserts `(key, value)` if absent. Returns `Ok(true)` on insert, `Ok(false)` on duplicate,
-    /// or `Err(())` if `max_load` is reached.
+    /// or `Err(FlatMapInsertError::Capacity)` if `max_load` is reached.
     #[inline]
-    pub fn insert(&mut self, key: u64, value: V) -> Result<bool, ()> {
+    pub fn insert(&mut self, key: u64, value: V) -> Result<bool, FlatMapInsertError> {
         if self.len >= self.max_load {
-            return Err(());
+            return Err(FlatMapInsertError::Capacity);
         }
 
         let mut idx = hash_u64(key) & self.mask;

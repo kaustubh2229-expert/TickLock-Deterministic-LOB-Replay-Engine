@@ -118,7 +118,7 @@ impl<'arena> EventScheduler<'arena> {
         self.next_seq = self.next_seq.wrapping_add(1);
         event.seq_tiebreak = seq;
 
-        let mut idx = self.len;
+        let idx = self.len;
         self.len += 1;
 
         // SAFETY: `idx < self.len <= self.capacity`.

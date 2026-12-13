@@ -176,7 +176,6 @@ fn static_dispatch_mmap_pcap_to_spsc_zero_heap() {
 
             let stats = runner.run_until_exhausted(&mut producer).expect("run");
             assert!(runner.source().is_exhausted());
-            drop(runner);
             p_done.fetch_add(1, Ordering::Release);
             while !p_release.load(Ordering::Acquire) {
                 spin_loop();

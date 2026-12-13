@@ -35,7 +35,7 @@ pub struct HdrHistogramFixed {
 
 const _: () = {
     assert!(align_of::<HdrHistogramFixed>() == 64);
-    assert!(size_of::<HdrHistogramFixed>() % 64 == 0);
+    assert!(size_of::<HdrHistogramFixed>().is_multiple_of(64));
 };
 
 impl HdrHistogramFixed {
@@ -188,6 +188,7 @@ impl StageHistograms {
     }
 
     /// Carves and initializes all 6 fixed-bucket HDR histograms inside `arena` during `SimPhase::Init`.
+    #[allow(clippy::mut_from_ref, clippy::needless_lifetimes)]
     pub fn new_in<'arena>(arena: &'arena ArenaMemory) -> Result<&'arena mut Self, MemError> {
         let ptr = arena.alloc_zeroed_array::<Self, CACHE_LINE_SIZE>(1)?;
         // SAFETY: Exclusively owned, 64-byte aligned, zero-initialized allocation valid for `'arena`.

@@ -457,7 +457,7 @@ itch",
     let mut cur_ts = 1_700_000_000_000_000_000u64;
     let mut cur_oid = 10_000u64;
     let mut cur_match = 50_000u64;
-    let mut cur_price = 50_000_0000_0000i64;
+    let mut cur_price = 5_000_000_000_000_i64;
     let mut cur_sym_id = 1u32;
     let mut cur_sym = *b"SPY     ";
 
