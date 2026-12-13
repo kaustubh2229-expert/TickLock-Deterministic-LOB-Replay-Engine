@@ -2,7 +2,9 @@
 
 ## Provenance
 
-This file records benchmark values supplied in a PowerShell transcript on 2026-12-13. The transcript did not include CPU model, RAM, Windows build, Rust version, commit hash, or a capture hash. It therefore proves that the commands completed in that environment, but it is not a reproducible hardware benchmark record.
+This file records benchmark values supplied in a PowerShell transcript on 2026-12-13. The operator identifies the host as an HP OMEN Gaming Laptop with an Intel Core Ultra 7 14th-generation processor, 16 physical cores, 24 GB DDR5 at 5600 MT/s, NVMe PCIe storage, and Windows. The transcript did not include the exact CPU SKU, Windows build, Rust version, commit hash, capture hash, or resource-sampling method. It therefore proves that the commands completed in that environment, but it is not a fully reproducible hardware benchmark record.
+
+The operator reports approximately 3 GiB RAM usage and two CPU cores during the 100M-event tests. Treat these as observed host-level estimates; the transcript does not establish whether RAM means peak working set, private bytes, or total process footprint, nor how CPU usage was sampled.
 
 ## 1M OBIM with explicit latency
 

@@ -48,15 +48,12 @@ temp/
 
 # Editors and operating-system files
 .idea/
-.vscode/
 *.swp
 *.swo
 .DS_Store
 Thumbs.db
 
 # Local environment and temporary files
-.env
-.env.*
 .secrets/
 secrets/
 *.secret
@@ -67,3 +64,5 @@ secrets/
 *.pfx
 *.tmp
 *.temp
+config.bat
+node_modules

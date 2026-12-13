@@ -1,6 +1,8 @@
 # Available benchmark results
 
-These are observed command outputs supplied from Windows PowerShell runs of this repository, not portable performance claims. Host CPU identity was not recorded and therefore is intentionally not reported. The raw command/output transcript is preserved in [`reports/benchmarks/2026-12-13-user-transcript.md`](../../reports/benchmarks/2026-12-13-user-transcript.md).
+These are observed command outputs supplied from Windows PowerShell runs of this repository, not portable performance claims. The operator has additionally identified the test machine as an HP OMEN Gaming Laptop with an Intel Core Ultra 7 14th-generation processor, 16 physical cores, 24 GB DDR5-5600 memory, NVMe PCIe storage, and Windows. The raw command/output transcript is preserved in [`reports/benchmarks/2026-12-13-user-transcript.md`](../../reports/benchmarks/2026-12-13-user-transcript.md).
+
+The operator reports that the 100M-event tests used approximately 3 GiB of RAM and two CPU cores. These are host-observed resource figures, not measurements emitted by TickLock’s internal telemetry; peak-versus-working-set methodology, Windows build, exact CPU SKU, background load, and sampling interval were not recorded.
 
 | Run | Events | Strategy | Observed throughput | End-to-end p50 | Running allocs |
 |---|---:|---|---:|---:|---:|
