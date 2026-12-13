@@ -86,7 +86,7 @@ cargo run -p sim_runner --bin ticklock --release -- --bench --events 1000000
 cargo bench -p sim_runner --release --locked
 ```
 
-The CLI reports stage p50/p90/p99/p99.9 histograms, throughput, and running-phase allocation counters. Observed Windows synthetic runs reached roughly 2.14–2.46M events/s with zero running allocations, but CPU identity was unavailable and these values must not be generalized. See [`docs/09-performance/benchmark-results.md`](docs/09-performance/benchmark-results.md).
+The CLI reports stage p50/p90/p99/p99.9 histograms, throughput, and running-phase allocation counters. Observed Windows synthetic runs ranged from approximately 2.14M to 2.76M events/s with zero running allocations, including completed 100M-event OBIM and market-maker runs. CPU identity was unavailable and the user-supplied 100M transcript did not record a commit or hardware manifest, so these values must not be generalized. See [`docs/09-performance/benchmark-results.md`](docs/09-performance/benchmark-results.md) and the raw [`reports/benchmarks/2026-12-13-user-transcript.md`](reports/benchmarks/2026-12-13-user-transcript.md).
 
 Rust callers use `sim_runner` exports and `ExecutionStrategy`. Native consumers use `strategy_abi` version 1 `StrategyVTable` with synchronous callbacks and caller-owned output buffers. Python can use the optional `PythonL2View`; a complete wheel/maturin distribution is not included. C++ integration is currently the `cpp_kernels` internal ABI boundary.
 
